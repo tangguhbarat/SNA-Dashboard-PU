@@ -187,9 +187,17 @@ SARCASM_PATTERNS = [
     r'\b(?:zaman|jaman|era|masa)\s+penjajahan\s+(?:kah|kali|ya|bray)\b',
     r'(?:sama\s+aja|mirip|kayak|seperti|persis)[^.!?\n]{0,30}\b11\s*[-/]\s*12\b|\b11\s*[-/]\s*12\b[^.!?\n]{0,20}\b(?:sama|mirip|kayak|seperti|persis)\b',
     r'\b(?:bukannya|tinggal)\s+[^.!?\n]{0,50}\bmalah\s+(?:buka|bukak|bikin|buat)\s+(?:sekolah\s+rakyat|program)\b',
-    # 9. Kecaman etika pejabat / sindiran "bukannya malu malah mencela" & "pejabat ngga tau diri"
+    # 9. Kecaman etika pejabat / sindiran "bukannya malu malah mencela", "pejabat ngga tau diri", & kontroversi pejabat PU
     r'\bbukannya\s+(?:malu|introspeksi|minta\s+maaf|bantu|kerja|perbaiki|gercep|evaluasi)\b[^.!?\n]{0,60}\bmalah\s+(?:mencela|nyinyir|menyalahkan|nyalahin|marah|bangga|pencitraan|ngeles|sibuk)\b',
     r'\b(?:pejabat|menteri|pemerintah|aparat|penguasa|wakil\s+rakyat|dpr)\b[^.!?\n]{0,35}\b(?:ngga|nggak|gak|ga|tidak|tak)\s+(?:tau|tahu)\s+(?:diri|malu)\b',
+    r'\b(?:memboyong|membawa|menyertakan)\s+(?:anak|istri|keluarga)\b[^.!?\n]{0,70}\b(?:amerika|luar\s+negeri|surat\s+dinas|perjalanan\s+dinas|delegasi|piala\s+dunia)\b',
+    r'\b(?:menteri|pejabat|dody|anak(?:nya)?\s+menteri)\b.{0,95}\b(?:piala\s+dunia|world\s+cup)\b',
+    r'\bmutasi\s+asn\s+ke\s+3t\b',
+    r'\b(?:jabat\s+tangan|mengulurkan\s+tangan)[^.!?\n]{0,50}\b(?:tidak\s+digubris|tak\s+digubris|diabaikan|dicuekin)\b',
+    r'\bbetapa\s+merasa\s+hebat\s+dirinya\b',
+    r'\bmau\s+(?:inspeksi|kerja|bantu|tinjau)\s+apa\s+mau\s+(?:konten|pencitraan|foto)\b',
+    r'\bwaktu\s+warga\s+teriak[^.!?\n]{0,90}\bsuratnya\s+hilang\b',
+    r'\b(?:pejabat|menteri|blusukan|wejangan)\b.{0,130}\bkocak\b|\bkocak\b.{0,130}\b(?:wejangan|suratnya\s+hilang|baru\s+pada\s+datang|mau\s+konten)\b',
 ]
 
 # ============================================================
@@ -201,8 +209,8 @@ STRONG_POSITIVE_PHRASES = [
     'tongseng ayam', 'nasi goreng', 'ayam goreng', 'makan siang enak',
     'menu mbg hari ini', 'enak banget', 'mantap', 'lezat', 'nikmat', 'yummy',
     
-    # Hiburan viral & keseruan (konservatif: hanya frasa yang jelas gembira)
-    'kocak', 'lucu', 'ngakak', 'lawak', 'gemes',
+    # Hiburan viral & keseruan (konservatif: jangan masukkan 'kocak'/'lawak' karena sering dipakai sindiran politik/pejabat)
+    'lucu', 'ngakak', 'gemes',
     'buru-buru habisin', 'foto sama wapres', 'foto sama presiden',
     
     # Doa & apresiasi program prioritas
@@ -528,7 +536,9 @@ _SARCASM_FAST_ANCHORS = (
     'tuntas', 'respon', 'masa', 'giliran', 'berguna', 'bermanfaat', 'enak', 'lezat', 'nikmat',
     'woi', 'woy', 'anjir', 'njir', 'gila', 'saking', 'tepuk', 'mana gas', 'indah', 'sppg', 'tutup',
     'masih', 'pengen', 'molto', 'private jet', 'weekend', 'penjajahan', '11', 'bukannya', 'tinggal',
-    'pejabat', 'menteri', 'pemerintah', 'tau diri', 'tahu diri', 'malu', 'mencela'
+    'pejabat', 'menteri', 'pemerintah', 'tau diri', 'tahu diri', 'malu', 'mencela',
+    'memboyong', 'menyertakan', 'piala dunia', 'world cup', 'mutasi', 'digubris', 'mengulurkan',
+    'inspeksi', 'konten', 'kocak', 'suratnya hilang'
 )
 
 
@@ -581,6 +591,7 @@ _REAL_CRITICISM_BACKLASH_RE = re.compile(
     r'elektabilitas\s+terendah|kinerja\s+terbawah|penilaian\s+buruk|reshuffle|lengserkan|lengser|diminta\s+mundur|'
     r'nepotisme|tunjuk\s+keponakan|angkat\s+keponakan|jet\s+pribadi|private\s+jet|nonton\s+piala\s+dunia|kunker\s+ke\s+amerika|'
     r'somasi|intimidasi|menteror|surat\s+bocor|bocoran\s+surat|kritik\s+keras|menuai\s+kritik|ramainya\s+kritik|kritik\s+terkait\s+gaya|'
+    r'di[\s-]?prank|membatalkan\s+(?:anggaran|proyek|perbaikan|bantuan)|dibatalkan\s+sepihak|'
     r'menuai\s+kecaman|dikecam|mengecam|hujatan|dihujat|disentil|sentil|menuding|tuduhan|dituding|bobrok|payah|amburadul|kacau|lebih\s+parah|dzolim|'
     r'problematik|mengeluh|tak\s+kunjung|belum\s+kunjung|belum\s+diperbaiki|tidak\s+kunjung|diabaikan|'
     r'aksi\s+protes|unjuk\s+rasa|digeruduk|korban\s+jiwa|menelan\s+korban|tewas|dirumahkan|pemutusan\s+hubungan|'
@@ -767,22 +778,41 @@ def correct_sentiment(text, current_sentiment, current_score=0.0):
         pos_signals = 0
         reasons.append(f'sarkasme({sarc_p})')
 
-    # 6b. Deteksi "Opini Pembuka Warga + Kutipan Berita Panjang":
-    # Jika paragraf pembuka (sebelum kutipan berita panjang) sudah memuat kecaman/umpatan/frasa negatif kuat,
+    # 6b. Deteksi "Opini Pembuka Warga + Kutipan Berita Panjang" (baik dipisah \n\n maupun diratakan 1 baris di Parquet):
+    # Jika 1-2 kalimat pembuka memuat kecaman/umpatan/frasa negatif kuat lalu diikuti badan berita panjang,
     # jangan biarkan kata formal di badan berita ("berhasil", "mengapresiasi", "aman") membalik sentimen jadi Positif.
-    if '\n\n' in raw_text and len(text_lower.split()) >= 35:
-        lead_block = raw_text.split('\n\n', 1)[0].strip().lower()
-        if 3 <= len(lead_block.split()) <= 35:
-            lead_has_neg = (
-                _has_profanity(lead_block)
-                or _has_sarcasm(lead_block)[0]
-                or _has_strong_negative(lead_block)[0]
-                or bool(re.search(r'\b(?:ngga\s+tau\s+diri|ga\s+tau\s+diri|gak\s+tau\s+diri|tidak\s+tahu\s+diri|bukannya\s+malu|malah\s+mencela|memalukan|miris|bobrok|parah|pencitraan|omong\s+kosong)\b', lead_block))
-            )
-            if lead_has_neg:
-                neg_signals += 4
-                pos_signals = 0
-                reasons.append('opini_pembuka_kritis_atas_kutipan_berita')
+    if len(text_lower.split()) >= 35:
+        lead_candidates = []
+        if '\n\n' in raw_text:
+            lead_candidates.append(raw_text.split('\n\n', 1)[0].strip().lower())
+        sents_split = [s.strip() for s in re.split(r'(?<=[.!?])\s+|\n+', raw_text.strip()) if s.strip()]
+        if len(sents_split) >= 3:
+            lead_candidates.append(' '.join(sents_split[:2]).lower())
+            rest_joined = ' '.join(sents_split[2:]).lower()
+        else:
+            rest_joined = text_lower
+        has_news_tail = ('\n\n' in raw_text) or bool(re.search(
+            r'\b(?:mengapresiasi|menegaskan|menyatakan|menurutnya|sebagaimana\s+diberitakan|diberitakan|menuai\s+perhatian\s+pemerintah)\b',
+            rest_joined
+        ))
+        if has_news_tail:
+            for lead_block in lead_candidates:
+                if 3 <= len(lead_block.split()) <= 35:
+                    lead_has_neg = (
+                        _has_profanity(lead_block)
+                        or _has_sarcasm(lead_block)[0]
+                        or _has_strong_negative(lead_block)[0]
+                        or bool(re.search(r'\b(?:ngga\s+tau\s+diri|ga\s+tau\s+diri|gak\s+tau\s+diri|tidak\s+tahu\s+diri|bukannya\s+malu|malah\s+mencela|memalukan|miris|bobrok|parah|pencitraan|omong\s+kosong)\b', lead_block))
+                    )
+                    if lead_has_neg:
+                        neg_signals += 4
+                        pos_signals = 0
+                        reasons.append('opini_pembuka_kritis_atas_kutipan_berita')
+                        break
+
+    # 6c. Berita penyesuaian/penurunan nilai anggaran dengan pertanyaan terbuka warga -> Netral (bukan Positif)
+    if neg_signals == 0 and re.search(r'\banggaran\b[^.!?\n]{0,60}\bturun\s+rp', text_lower) and re.search(r'\bkualitas\s+tetap\s+terjaga\s+atau\s+tidak\b', text_lower):
+        return 'Netral', 1, 0.0, 'berita_penyesuaian_anggaran_netral'
         
     # 7. Emoji negatif (emoji keras vs tangis tunggal '😭' yang sering dipakai bercanda Gen-Z)
     hard_neg_emoji_cnt = _count_emojis(text, _HARD_NEG_EMOJIS)
@@ -874,7 +904,7 @@ ANGER_TEXT_PATTERNS = [
     'apasi tujuan', 'apa sih tujuan', 'apa tujuannya', 'kok sampe detik ini', 'kok sampe sekarang', 'mana buktinya', 'mana hasilnya',
     'cara licik', 'licik', 'kelicikan', 'siasat licik', 'alat politik', 'politisasi', 'kepentingan penguasa',
     'sangat buruk', 'rusak parah', 'jalan rusak', 'aspal buruk', 'aspal hancur', 'proyek mangkrak', 'hebat sekali kemenpu',
-    'ngga tau diri', 'ga tau diri', 'gak tau diri', 'tidak tahu diri', 'tak tahu diri',
+    'ngga tau diri', 'ga tau diri', 'gak tau diri', 'tidak tahu diri', 'tak tahu diri', 'gak tahu diri', 'ga tahu diri', 'ngga tahu diri',
     'bukannya malu', 'malah mencela', 'gak punya malu', 'ga punya malu', 'tidak punya malu', 'tak tahu malu'
 ]
 ANGER_EMOJIS = {'😡', '🤬', '👿', '😤', '🖕'}
@@ -970,26 +1000,20 @@ def align_emotion_valence_9class(text, predicted_sentiment, raw_emotion):
                 return 'Fear'
             return 'Anger'
             
-        # Koreksi Trust / Anticipation yang bersentimen Negatif (doa buruk / sindiran)
-        if raw_emo in ['Trust', 'Anticipation']:
+        # Koreksi Trust / Anticipation / Neutral yang bersentimen Negatif
+        if raw_emo in ['Trust', 'Anticipation', 'Neutral']:
             return 'Anger'
             
         return raw_emo
         
     # 2. Valensi Positif
     elif sent == 'Positif':
-        positive_affirm_words = [
-            'berguna', 'keren', 'mantap', 'hebat', 'terbantu', 'membantu', 'sehat', 'nutrisi',
-            'senang', 'alhamdulillah', 'syukur', 'sukses', 'berkah', 'berfaedah', 'banget', 'woi',
-            'mencerdaskan', 'cerdas', 'bagus', 'bermanfaat', 'berkualitas', 'solutif', 'terbaik',
-            'manfaat', 'mencerdaskan bangsa'
-        ]
-        if raw_emo in ['Anger', 'Disgust', 'Sadness', 'Fear'] or (raw_emo == 'Neutral' and any(w in text_l for w in positive_affirm_words)):
-            if any(re.search(pat, text_l) for pat in PRO_POLICY_DEFENSE_PATTERNS) or any(w in text_l for w in ['dukung', 'percaya', 'kawal', 'yakin', 'amanah', 'hebat', 'harapan', 'terima kasih', 'bantuan', 'baik', 'berguna', 'manfaat', 'mencerdaskan', 'cerdas']):
+        if raw_emo in ['Anger', 'Disgust', 'Sadness', 'Fear', 'Neutral']:
+            if any(re.search(pat, text_l) for pat in PRO_POLICY_DEFENSE_PATTERNS) or any(w in text_l for w in ['dukung', 'percaya', 'kawal', 'yakin', 'amanah', 'hebat', 'harapan', 'terima kasih', 'apresiasi', 'penanganan', 'tinjau', 'bantuan', 'baik', 'berguna', 'manfaat', 'mencerdaskan', 'cerdas']):
                 return 'Trust'
-            if any(w in text_l for w in ['mirip', 'wow', 'elit', 'keren', 'gila', 'mantap', 'banget', 'senang', 'bagus']):
+            if any(w in text_l for w in ['mirip', 'wow', 'elit', 'keren', 'gila', 'mantap', 'banget', 'senang', 'bagus', 'semarak', 'kabar baik']):
                 return 'Joy'
-            return 'Trust' if any(w in text_l for w in ['mencerdaskan', 'cerdas', 'edukasi', 'belajar']) else 'Joy'
+            return 'Trust'
         return raw_emo
         
     # 3. Valensi Netral / Faktual
@@ -1002,7 +1026,7 @@ def align_emotion_valence_9class(text, predicted_sentiment, raw_emotion):
         ]
         if any(w in text_l for w in preventative_words):
             return 'Anticipation'
-        if raw_emo in ['Anger', 'Disgust', 'Sadness', 'Fear']:
+        if raw_emo in ['Anger', 'Disgust', 'Sadness', 'Fear', 'Trust', 'Joy']:
             return 'Neutral'
 
     # Koreksi false-positive Joy jika teks memuat indikasi bahaya, keracunan, penipuan, atau kritik nyata

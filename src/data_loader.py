@@ -139,8 +139,10 @@ def extract_emojis(text):
     import emoji
     return [c for c in text if c in emoji.EMOJI_DATA]
 
+CORPUS_CACHE_VERSION = "2026-11-27-guardrail-v3"
+
 @st.cache_resource(show_spinner=False)
-def _load_main_data_cached(file_mtime: float):
+def _load_main_data_cached(file_mtime: float, cache_version: str = CORPUS_CACHE_VERSION):
     if os.path.exists(PARQUET_PATH):
         try:
             df = pd.read_parquet(PARQUET_PATH, engine='pyarrow')
@@ -262,7 +264,7 @@ def _load_main_data_cached(file_mtime: float):
 def load_main_data():
     target_path = PARQUET_PATH if os.path.exists(PARQUET_PATH) else CSV_PATH
     mtime = os.path.getmtime(target_path) if os.path.exists(target_path) else 0.0
-    return _load_main_data_cached(mtime)
+    return _load_main_data_cached(mtime, CORPUS_CACHE_VERSION)
 
 def filter_dataset(df, selected_topic='Semua', selected_platform='Semua', start_date=None, end_date=None):
     mask = None

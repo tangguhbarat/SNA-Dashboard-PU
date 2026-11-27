@@ -247,9 +247,8 @@ PRO_POLICY_DEFENSE_PATTERNS = [
     # 1. Afirmasi kebaikan program: "udah baik jalan diperbaiki", "udah dibantu air bersih", "mending dibangun jembatan"
     r'(?:udah|sudah)\s+(?:baik|bagus|enak|gratis|mending|dibantu|dikasih|diberi|selesai|dibangun|diperbaiki)\s+',
     r'(?:mending|untung)\s+(?:ada|dikasih|diberi|dapat|dibangun)\s+(?:kemenpu|kementerian\s+pu|menteri\s+pu|jalan|jembatan|air\s+bersih|irigasi|bendungan|bantuan)',
-    # 2. Kurang bersyukur / masih nyinyir: "udah diperbaiki jalan masih aja nyinyir", "udah dibantu masih aja protes"
-    r'(?:udah|sudah)\s+(?:diperbaiki|dibangun|dibantu).*?(?:masih\s+(?:aja|saja|lu)?\s*(?:protes|nyinyir|ngeluh|bacot|komplain|banyak\s+omong|kurang))',
-    r'(?:ga|gak|tidak)\s+(?:tahu\s+diri|bersyukur|tau\s+diri|terima\s+kasih)',
+    # 2. Kurang bersyukur / masih nyinyir (wajib didahului sudah diperbaiki/dibangun/dibantu agar "Pejabat ngga tau diri" tidak salah kena!)
+    r'\b(?:udah|sudah)\s+(?:diperbaiki|dibangun|dibantu).*?(?:masih\s+(?:aja|saja|lu)?\s*(?:protes|nyinyir|ngeluh|bacot|komplain|banyak\s+omong|kurang)|\b(?:ga|gak|ngga|nggak|tidak)\s+(?:tahu\s+diri|bersyukur|tau\s+diri|terima\s+kasih)\b)',
     # 3. Mengecam penentang program: "yang nyinyir kemenpu tolol", "buzzer yang jelekin balai babi"
     r'(?:yang|yg)\s+(?:nolak|nyinyir|hujat|kritik|nyerang|fitnah|benci|gasuka|gak\s+suka|jelek-jelekin|ngejelekin)\s+(?:kemenpu|menteri\s+pu|kementerian\s+pu|balai|proyek|jalan).*?\b(?:tolol|goblok|bego|babi|anjing|dungu|kampret|bangsat|sialan)\b',
     # 4. Melarang menjelekkan program: "jangan fitnah kemenpu anjing"
@@ -297,10 +296,13 @@ POLICY_TARGET_DEFINITIONS = {
 
 def detect_present_policies(text):
     text_l = str(text or '').lower()
+    # Masking "menteri pekerjaan umum" sementara saat mengecek Kementerian PU agar sebutan jabatan Menteri tidak otomatis dianggap 2 target berbeda
+    text_masked_menpu = re.sub(r'\b(?:wakil\s+)?menteri\s+pekerjaan\s+umum\b', ' menteri_pu_masked ', text_l)
     found = []
     for policy, d in POLICY_TARGET_DEFINITIONS.items():
+        target_txt = text_masked_menpu if policy == 'Kementerian PU' else text_l
         all_indicators = d['keywords'] + [d['handle'].lower(), d['hashtag'].lower()]
-        if any(re.search(rf'\b{re.escape(k)}\b', text_l) or (k.startswith(('@', '#')) and k in text_l) for k in all_indicators):
+        if any(re.search(rf'\b{re.escape(k)}\b', target_txt) or (k.startswith(('@', '#')) and k in target_txt) for k in all_indicators):
             found.append(policy)
     return found
 
@@ -330,14 +332,25 @@ def decompose_targeted_policy_sentiment(text):
             'evaluations': {}
         }
     
-    # Deteksi apakah opini merupakan komparasi pertentangan (contrastive trade-off)
+    # Deteksi apakah ini "Opini Pembuka Warga + Kutipan Berita" (misal 1-2 kalimat pembuka diikuti paragraf berita panjang)
+    is_lead_plus_news = False
+    if '\n\n' in str(text) and len(str(text).split()) >= 35:
+        first_para = str(text).split('\n\n', 1)[0].strip()
+        rest_body = str(text).split('\n\n', 1)[1].strip().lower()
+        if 3 <= len(first_para.split()) <= 35 and re.search(
+            r'\b(?:sebagaimana\s+diberitakan|diberitakan|kompas|detik|antara|tribun|cnn|cnbc|tempo|menegaskan|menyatakan|menurutnya|mengapresiasi)\b',
+            rest_body
+        ):
+            is_lead_plus_news = True
+
+    # Deteksi apakah opini merupakan komparasi pertentangan antar-kebijakan (contrastive trade-off)
     # atau evaluasi kolektif setara (coordinated multi-target / satu kesatuan)
     CONTRASTIVE_PATTERNS = [
         r'\b(?:daripada|dari pada|ketimbang|dibanding|dibandingkan)\b',
         r'\b(?:mending|mendingan|better|lebih\s+baik)\b',
         r'\b(?:tapi|tetapi|namun|padahal|sedangkan|sementara|seenggaknya|setidaknya)\b',
     ]
-    has_contrast = any(re.search(p, text, flags=re.IGNORECASE) for p in CONTRASTIVE_PATTERNS)
+    has_contrast = (not is_lead_plus_news) and any(re.search(p, text, flags=re.IGNORECASE) for p in CONTRASTIVE_PATTERNS)
     
     topic_clauses = {p: [] for p in present_policies}
     
@@ -891,7 +904,7 @@ def render_test_sentiment_page(df=None, selected_topic='Kementerian_PU', topic_l
             b_desc = "Terdeteksi evaluasi kebijakan kolektif (subjek majemuk setara). Seluruh program dianalisis dalam satu kesatuan opini publik yang utuh."
             b_badge = "MULTI-POLICY CO-EVALUATION"
 
-        st.markdown(f"""
+        render_html(f"""
         <div style="background: linear-gradient(135deg, #0F172A 0%, #1E3A8A 50%, #2563EB 100%); color: #FFFFFF; padding: 14px 20px; border-radius: 12px; margin-bottom: 16px; box-shadow: 0 4px 14px rgba(15, 23, 42, 0.15); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
             <div style="display: flex; align-items: center; gap: 12px;">
                 <div style="background: rgba(255, 255, 255, 0.12); width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; border: 1px solid rgba(255, 255, 255, 0.2);">
@@ -912,8 +925,9 @@ def render_test_sentiment_page(df=None, selected_topic='Kementerian_PU', topic_l
                 {b_badge}
             </div>
         </div>
-        """, unsafe_allow_html=True)
+        """)
         
+        import html as _html_esc
         num_targets = len(targeted_decomp['evaluations'])
         cols_target = st.columns(num_targets)
         for idx, (p_name, ev) in enumerate(targeted_decomp['evaluations'].items()):
@@ -921,6 +935,10 @@ def render_test_sentiment_page(df=None, selected_topic='Kementerian_PU', topic_l
             p_pol = ev['polarity']
             p_emo = ev['primary_emotion']
             p_emo_hex = EMOTION_COLORS.get(p_emo, "#2563EB")
+            raw_exc = re.sub(r'\s+', ' ', str(ev.get('excerpt', '') or '')).strip()
+            if len(raw_exc) > 260:
+                raw_exc = raw_exc[:257].rstrip() + "..."
+            safe_exc = _html_esc.escape(raw_exc)
             if p_sent == "Positif":
                 t_color = "#10B981"
                 t_bg = "#ECFDF5"
@@ -936,21 +954,20 @@ def render_test_sentiment_page(df=None, selected_topic='Kementerian_PU', topic_l
                 
             with cols_target[idx]:
                 with st.container(border=True):
-                    st.markdown(f"""
+                    render_html(f"""
                     <div style="border-top: 3px solid {t_color}; margin: -1rem -1rem 12px -1rem; padding: 0;"></div>
                     <div style="display:flex; justify-content:space-between; align-items:flex-start; min-height:50px;">
                         <div style="flex:1; padding-right:8px;">
                             <div style="font-size:9.5px; font-weight:800; color:#64748B; letter-spacing:0.5px; text-transform:uppercase;">Target Evaluasi Kebijakan</div>
-                            <div style="font-size:15px; font-weight:800; color:#0F2942; line-height:1.25; margin-top:2px;">{ev['title']}</div>
+                            <div style="font-size:15px; font-weight:800; color:#0F2942; line-height:1.25; margin-top:2px;">{_html_esc.escape(str(ev['title']))}</div>
                         </div>
                         <span style="background:{t_bg}; color:{t_color}; font-size:12px; font-weight:800; padding:4px 10px; border-radius:6px; border:1px solid {t_color}40; display:inline-flex; align-items:center; flex-shrink:0;">
                             {badge_icon}{p_sent.upper()}
                         </span>
                     </div>
                     <div style="font-size:11px; color:#2563EB; font-weight:600; min-height:32px; margin-top:4px; line-height:1.3;">
-                        {ev['agency']} <span style="color:#64748B; font-weight:500;">({ev['handle']})</span>
+                        {_html_esc.escape(str(ev['agency']))} <span style="color:#64748B; font-weight:500;">({_html_esc.escape(str(ev['handle']))})</span>
                     </div>
-                    
                     <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:6px; margin:12px 0;">
                         <div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:6px; padding:6px 4px; text-align:center;">
                             <div style="font-size:9px; font-weight:700; color:#64748B; text-transform:uppercase;">Polaritas</div>
@@ -962,26 +979,25 @@ def render_test_sentiment_page(df=None, selected_topic='Kementerian_PU', topic_l
                         </div>
                         <div style="background:{p_emo_hex}15; border:1px solid {p_emo_hex}40; border-radius:6px; padding:6px 4px; text-align:center;">
                             <div style="font-size:9px; font-weight:700; color:{p_emo_hex}; text-transform:uppercase;">Emosi</div>
-                            <div style="font-size:13px; font-weight:800; color:{p_emo_hex}; margin-top:2px;">{p_emo}</div>
+                            <div style="font-size:13px; font-weight:800; color:{p_emo_hex}; margin-top:2px;">{_html_esc.escape(str(p_emo))}</div>
                         </div>
                     </div>
-                    
                     <div style="font-size:9.5px; font-weight:700; color:#64748B; margin-bottom:4px; text-transform:uppercase; letter-spacing:0.5px;">Klausa Terarah Terkait:</div>
                     <div style="background:#F8FAFC; border-left:3px solid {t_color}; padding:8px 10px; border-radius:0 6px 6px 0; font-size:11px; color:#334155; line-height:1.45; font-style:italic; min-height:64px; display:flex; align-items:center;">
-                        "{ev['excerpt']}"
+                        "{safe_exc}"
                     </div>
                     <div style="font-size:10.5px; color:#64748B; margin-top:8px; display:flex; justify-content:space-between; align-items:center; border-top:1px solid #F1F5F9; padding-top:6px;">
-                        <span>Simpul SNA: <b style="color:#0F2942;">{ev['handle']}</b></span>
-                        <span style="color:{t_color}; font-weight:700;">{ev['hashtag']}</span>
+                        <span>Simpul SNA: <b style="color:#0F2942;">{_html_esc.escape(str(ev['handle']))}</b></span>
+                        <span style="color:{t_color}; font-weight:700;">{_html_esc.escape(str(ev['hashtag']))}</span>
                     </div>
-                    """, unsafe_allow_html=True)
+                    """)
     else:
         c_res1, c_res2, c_res3 = st.columns([1.6, 1.6, 1.8])
         engine_badge = "INDOBERT NEURAL LIVE" if analysis.get('is_deep_learning') else "INDOBERT HYBRID LIVE"
 
         with c_res1:
             with st.container(border=True):
-                st.markdown(f"""
+                render_html(f"""
                 <div style="display:flex; justify-content:space-between; align-items:center;">
                     <span style="font-size:11px; font-weight:800; color:#64748B; letter-spacing:0.5px; text-transform:uppercase;">Prediksi Sentimen (IndoBERT)</span>
                     <span style="background:#EEF2FF; color:#4F46E5; font-size:9.5px; font-weight:700; padding:2px 8px; border-radius:4px; border:1px solid #C7D2FE;">{engine_badge}</span>
@@ -993,14 +1009,14 @@ def render_test_sentiment_page(df=None, selected_topic='Kementerian_PU', topic_l
                 </div>
                 <div style="font-size:12px; color:#475569;">Keyakinan Model: <b>{analysis['confidence']*100:.1f}%</b></div>
                 <div style="font-size:11.5px; color:#64748B; margin-top:4px;">Skor Polaritas Kontinu: <b>{pol:+.2f}</b> (Skala -1.0 s/d +1.0)</div>
-                """, unsafe_allow_html=True)
+                """)
                 
                 # Progress bar probabilitas
                 st.progress(float(analysis['probs'].get(sent, 0.5)))
 
         with c_res2:
             with st.container(border=True):
-                st.markdown(f"""
+                render_html(f"""
                 <div style="display:flex; justify-content:space-between; align-items:center;">
                     <span style="font-size:11px; font-weight:800; color:#64748B; letter-spacing:0.5px; text-transform:uppercase;">9 Dimensi Emosi (Plutchik)</span>
                     <span style="background:#F0FDF4; color:#16A34A; font-size:9.5px; font-weight:700; padding:2px 8px; border-radius:4px; border:1px solid #BBF7D0;">PLUTCHIK 9-CLASS</span>
@@ -1014,14 +1030,14 @@ def render_test_sentiment_page(df=None, selected_topic='Kementerian_PU', topic_l
                 <div style="font-size:11px; color:#64748B; margin-top:4px; line-height:1.4;">
                     {EMOTION_POLICY_DESC.get(emo, '')}
                 </div>
-                """, unsafe_allow_html=True)
+                """)
 
         with c_res3:
             with st.container(border=True):
                 mentions_str = ", ".join([f"@{m}" for m in analysis['mentions']]) if analysis['mentions'] else "Tidak ada"
                 hashtags_str = ", ".join([f"#{h}" for h in analysis['hashtags']]) if analysis['hashtags'] else "Tidak ada"
-                st.markdown(f"""
-                <div style="font-size:11px; font-weight:800; color:#64748B; letter-spacing:0.5px;">ENTITAS SNA & RUJUKAN KEBIJAKAN</div>
+                render_html(f"""
+                <div style="font-size:11px; font-weight:800; color:#64748B; letter-spacing:0.5px;">ENTITAS SNA &amp; RUJUKAN KEBIJAKAN</div>
                 <div style="font-size:12px; color:#0F2942; margin-top:8px;">
                     Akun Penulis: <b>@{author_input.lstrip('@')}</b><br>
                     Target Rujukan: <b>{mentions_str}</b><br>
@@ -1031,7 +1047,7 @@ def render_test_sentiment_page(df=None, selected_topic='Kementerian_PU', topic_l
                 <div style="font-size:11px; color:#2563EB; font-weight:600; margin-top:6px;">
                     Terdifusi ke klaster opini {sent.lower()}
                 </div>
-                """, unsafe_allow_html=True)
+                """)
 
     # ==========================================================================
     # VISUALISASI DETIL: PROBABILITAS EMOSI & GRAF SNA MIKRO

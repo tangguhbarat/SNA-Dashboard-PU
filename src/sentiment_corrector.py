@@ -87,8 +87,12 @@ STRONG_NEGATIVE_PHRASES = [
     'balik masa penjajahan', 'balik ke zaman penjajahan', 'zaman belanda', 'zaman jepang', 'romusha', 'kerja rodi',
     'sebelas dua belas', 'malah bukak', 'malah buka',
 
-    # Isu Ketidakmampuan, Kelalaian & Kegagalan Birokrasi
-    'ga becus', 'gak becus', 'tidak becus', 'tak becus', 'bgn ga becus', 'bgn gak becus',
+    # Isu Ketidakmampuan, Kelalaian, Arogansi Pejabat & Kegagalan Birokrasi
+    'ga becus', 'gak becus', 'ngga becus', 'nggak becus', 'tidak becus', 'tak becus', 'bgn ga becus', 'bgn gak becus',
+    'pejabat ngga tau diri', 'pejabat ga tau diri', 'pejabat gak tau diri', 'pejabat nggak tau diri',
+    'pejabat tidak tahu diri', 'pejabat tak tahu diri', 'pejabat ga tahu diri', 'pejabat gak tahu diri',
+    'bukannya malu', 'malah mencela', 'tidak punya malu', 'tak punya malu', 'gak punya malu', 'ga punya malu', 'ngga punya malu',
+    'tak tahu malu', 'tidak tahu malu', 'gak tau malu', 'ga tau malu', 'ngga tau malu',
     'naik pitam', 'kelalaian', 'bikin publik geleng kepala', 'arogansi kekuasaan',
     'menteror', 'ketiadaan pemeliharaan', 'menteri pu murka', 'gabut apa',
 
@@ -183,6 +187,9 @@ SARCASM_PATTERNS = [
     r'\b(?:zaman|jaman|era|masa)\s+penjajahan\s+(?:kah|kali|ya|bray)\b',
     r'(?:sama\s+aja|mirip|kayak|seperti|persis)[^.!?\n]{0,30}\b11\s*[-/]\s*12\b|\b11\s*[-/]\s*12\b[^.!?\n]{0,20}\b(?:sama|mirip|kayak|seperti|persis)\b',
     r'\b(?:bukannya|tinggal)\s+[^.!?\n]{0,50}\bmalah\s+(?:buka|bukak|bikin|buat)\s+(?:sekolah\s+rakyat|program)\b',
+    # 9. Kecaman etika pejabat / sindiran "bukannya malu malah mencela" & "pejabat ngga tau diri"
+    r'\bbukannya\s+(?:malu|introspeksi|minta\s+maaf|bantu|kerja|perbaiki|gercep|evaluasi)\b[^.!?\n]{0,60}\bmalah\s+(?:mencela|nyinyir|menyalahkan|nyalahin|marah|bangga|pencitraan|ngeles|sibuk)\b',
+    r'\b(?:pejabat|menteri|pemerintah|aparat|penguasa|wakil\s+rakyat|dpr)\b[^.!?\n]{0,35}\b(?:ngga|nggak|gak|ga|tidak|tak)\s+(?:tau|tahu)\s+(?:diri|malu)\b',
 ]
 
 # ============================================================
@@ -226,9 +233,8 @@ PRO_POLICY_DEFENSE_PATTERNS = [
     # 1. Afirmasi kebaikan program: "udah baik dikasih makan gratis", "udah dibantu sekolah rakyat", "mending dapat makan gratis"
     r'(?:udah|sudah)\s+(?:baik|bagus|enak|gratis|mending|dibantu|dikasih|diberi)\s+',
     r'(?:mending|untung)\s+(?:ada|dikasih|diberi|dapat)\s+(?:mbg|makan\s+gratis|sekolah\s+rakyat|bantuan)',
-    # 2. Kurang bersyukur / masih nyinyir: "udah dikasih makan gratis masih aja nyinyir", "udah gratis masih aja protes"
-    r'(?:udah|sudah)\s+(?:gratis|dikasih|dibantu).*?(?:masih\s+(?:aja|saja|lu)?\s*(?:protes|nyinyir|ngeluh|bacot|komplain|banyak\s+omong|kurang))',
-    r'(?:ga|gak|tidak)\s+(?:tahu\s+diri|bersyukur|tau\s+diri|terima\s+kasih)',
+    # 2. Kurang bersyukur / masih nyinyir (WAJIB didahului konteks sudah dibantu/dikasih agar "Pejabat ngga tau diri" TIDAK salah kena!)
+    r'\b(?:udah|sudah)\s+(?:gratis|dikasih|dibantu|diperbaiki|dibangun).*?(?:masih\s+(?:aja|saja|lu)?\s*(?:protes|nyinyir|ngeluh|bacot|komplain|banyak\s+omong|kurang)|\b(?:ga|gak|ngga|nggak|tidak)\s+(?:tahu\s+diri|bersyukur|tau\s+diri|terima\s+kasih)\b)',
     # 3. Mengecam penentang program: "yang nolak mbg tolol", "buzzer yang jelekin mbg babi"
     r'(?:yang|yg)\s+(?:nolak|nyinyir|hujat|kritik|nyerang|fitnah|benci|gasuka|gak\s+suka|jelek-jelekin|ngejelekin)\s+(?:mbg|kdmp|program|sekolah\s+rakyat).*?\b(?:tolol|goblok|bego|babi|anjing|dungu|kampret|bangsat|sialan)\b',
     # 4. Melarang menjelekkan program: "jangan fitnah mbg anjing"
@@ -521,7 +527,8 @@ _SARCASM_FAST_ANCHORS = (
     'top', 'luar biasa', 'juara', 'bagus', 'terpuji', 'selesai', 'diresmikan', 'peresmian', 'beres',
     'tuntas', 'respon', 'masa', 'giliran', 'berguna', 'bermanfaat', 'enak', 'lezat', 'nikmat',
     'woi', 'woy', 'anjir', 'njir', 'gila', 'saking', 'tepuk', 'mana gas', 'indah', 'sppg', 'tutup',
-    'masih', 'pengen', 'molto', 'private jet', 'weekend', 'penjajahan', '11', 'bukannya', 'tinggal'
+    'masih', 'pengen', 'molto', 'private jet', 'weekend', 'penjajahan', '11', 'bukannya', 'tinggal',
+    'pejabat', 'menteri', 'pemerintah', 'tau diri', 'tahu diri', 'malu', 'mencela'
 )
 
 
@@ -754,11 +761,28 @@ def correct_sentiment(text, current_sentiment, current_score=0.0):
         neg_signals += 2
         reasons.append(f'negatif_kuat({neg_p})')
     
-    # 6. Sarkasme (bobot 4 - otomatis batalkan seluruh sinyal positif semu)
+    # 6. Sarkasme (bobot 4 - otomatis batalkan seluruh sinyal positif semu, termasuk kata positif dari berita yang di-copy-paste di bawah opini warga)
     if has_sarc:
         neg_signals += 4
         pos_signals = 0
         reasons.append(f'sarkasme({sarc_p})')
+
+    # 6b. Deteksi "Opini Pembuka Warga + Kutipan Berita Panjang":
+    # Jika paragraf pembuka (sebelum kutipan berita panjang) sudah memuat kecaman/umpatan/frasa negatif kuat,
+    # jangan biarkan kata formal di badan berita ("berhasil", "mengapresiasi", "aman") membalik sentimen jadi Positif.
+    if '\n\n' in raw_text and len(text_lower.split()) >= 35:
+        lead_block = raw_text.split('\n\n', 1)[0].strip().lower()
+        if 3 <= len(lead_block.split()) <= 35:
+            lead_has_neg = (
+                _has_profanity(lead_block)
+                or _has_sarcasm(lead_block)[0]
+                or _has_strong_negative(lead_block)[0]
+                or bool(re.search(r'\b(?:ngga\s+tau\s+diri|ga\s+tau\s+diri|gak\s+tau\s+diri|tidak\s+tahu\s+diri|bukannya\s+malu|malah\s+mencela|memalukan|miris|bobrok|parah|pencitraan|omong\s+kosong)\b', lead_block))
+            )
+            if lead_has_neg:
+                neg_signals += 4
+                pos_signals = 0
+                reasons.append('opini_pembuka_kritis_atas_kutipan_berita')
         
     # 7. Emoji negatif (emoji keras vs tangis tunggal '😭' yang sering dipakai bercanda Gen-Z)
     hard_neg_emoji_cnt = _count_emojis(text, _HARD_NEG_EMOJIS)
@@ -849,7 +873,9 @@ ANGER_TEXT_PATTERNS = [
     'gada guna', 'gada gunanya', 'gaada guna', 'tidak ada guna', 'gada faedah', 'gada efek', 'gada hasil',
     'apasi tujuan', 'apa sih tujuan', 'apa tujuannya', 'kok sampe detik ini', 'kok sampe sekarang', 'mana buktinya', 'mana hasilnya',
     'cara licik', 'licik', 'kelicikan', 'siasat licik', 'alat politik', 'politisasi', 'kepentingan penguasa',
-    'sangat buruk', 'rusak parah', 'jalan rusak', 'aspal buruk', 'aspal hancur', 'proyek mangkrak', 'hebat sekali kemenpu'
+    'sangat buruk', 'rusak parah', 'jalan rusak', 'aspal buruk', 'aspal hancur', 'proyek mangkrak', 'hebat sekali kemenpu',
+    'ngga tau diri', 'ga tau diri', 'gak tau diri', 'tidak tahu diri', 'tak tahu diri',
+    'bukannya malu', 'malah mencela', 'gak punya malu', 'ga punya malu', 'tidak punya malu', 'tak tahu malu'
 ]
 ANGER_EMOJIS = {'😡', '🤬', '👿', '😤', '🖕'}
 

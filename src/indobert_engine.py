@@ -95,8 +95,8 @@ def predict_real_indobert(text):
             tok_sent, mod_sent = models['sentiment']
             tok_emo, mod_emo = models['emotion']
             
-            # Inferensi Sentimen IndoBERT
-            inputs_s = tok_sent(norm_txt, return_tensors='pt', truncation=True, max_length=128)
+            # Inferensi Sentimen IndoBERT (256 token agar kutipan panjang tidak memotong konteks utama)
+            inputs_s = tok_sent(norm_txt, return_tensors='pt', truncation=True, max_length=256)
             with torch.no_grad():
                 logits_s = mod_sent(**inputs_s).logits
                 probs_s_tensor = torch.softmax(logits_s, dim=1).squeeze()
@@ -116,7 +116,7 @@ def predict_real_indobert(text):
             }
 
             # Inferensi 9 Emosi IndoBERT
-            inputs_e = tok_emo(norm_txt, return_tensors='pt', truncation=True, max_length=128)
+            inputs_e = tok_emo(norm_txt, return_tensors='pt', truncation=True, max_length=256)
             with torch.no_grad():
                 logits_e = mod_emo(**inputs_e).logits
                 probs_e_tensor = torch.softmax(logits_e, dim=1).squeeze()

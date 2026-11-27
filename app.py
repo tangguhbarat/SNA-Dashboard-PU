@@ -103,12 +103,18 @@ from src.executive_slides import (
 # Weekly Executive Monitoring Report (21 Slide Deck)
 import importlib
 import src.mh_style
+import src.sentiment_corrector
+import src.indobert_engine
+import src.test_sentiment_page
 import src.mh_weekly_report
-_mh_mtime = os.path.getmtime(src.mh_weekly_report.__file__)
-if getattr(src.mh_weekly_report, "_LOADED_MTIME", None) != _mh_mtime:
-    importlib.reload(src.mh_style)
-    importlib.reload(src.mh_weekly_report)
-    src.mh_weekly_report._LOADED_MTIME = _mh_mtime
+_submod_sig = tuple(
+    os.path.getmtime(m.__file__)
+    for m in (src.mh_style, src.sentiment_corrector, src.indobert_engine, src.test_sentiment_page, src.mh_weekly_report)
+)
+if getattr(src.mh_weekly_report, "_LOADED_SIG", None) != _submod_sig:
+    for _m in (src.mh_style, src.sentiment_corrector, src.indobert_engine, src.test_sentiment_page, src.mh_weekly_report):
+        importlib.reload(_m)
+    src.mh_weekly_report._LOADED_SIG = _submod_sig
 from src.test_sentiment_page import render_test_sentiment_page
 from src.mh_weekly_report import (
     render_slide_1_cover,

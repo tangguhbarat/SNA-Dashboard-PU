@@ -47,10 +47,12 @@ data/*(*).parquet
 data/*(*).csv
 !data/enriched_corpus_for_sna.parquet
 !data/gold_standard_sample_1000.csv
+!data/gold_standard_annotated_1000.csv
 !data/*.json
 data/registered_users.json
 data/user_credentials.json
 data/active_sessions.json
+data/annotation_checkpoint.json
 !data/*.gexf
 !sna/output/*.gexf
 !sna/output/*.json
@@ -58,3 +60,10 @@ data/active_sessions.json
 !models/**/confusion_matrix*.png
 !models/**/config.json
 !models/**/tokenizer*.json
+
+# Ignore all archived *-old backups so they never bloat GitHub
+*-old*
+data/*-old*
+models/*-old*
+models/*-old*/**
+sna/output/*-old*

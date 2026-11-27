@@ -123,7 +123,7 @@ def print_banner(stage_title, since_str, until_str):
     print(f"🛡️ Mode Scraping      : RAW CAPTURE (Data melenceng disimpan dulu, dibersihkan di Tahap 2)")
     print("=" * 78)
 
-def run_single_platform(platform_key, since_str=DEFAULT_SINCE, until_str=DEFAULT_UNTIL, start_kw=None):
+def run_single_platform(platform_key, since_str=DEFAULT_SINCE, until_str=DEFAULT_UNTIL, start_kw=None, extra_args=None):
     """TAHAP 1: Menjalankan scraping murni pada 1 platform tanpa cleaning/labeling."""
     platform_key = ALIASES.get(platform_key.lower(), platform_key.lower())
     
@@ -144,17 +144,10 @@ def run_single_platform(platform_key, since_str=DEFAULT_SINCE, until_str=DEFAULT
     print(f"   - Total data tersimpan     : {total_before:,} baris")
     print(f"   - Data periode target      : {in_range_before:,} baris ({since_str} s.d. {until_str})")
 
-    # Hitung until+1 hari untuk query eksklusif (Twitter/Google 'until:' / 'before:' sifatnya eksklusif)
-    try:
-        dt_until = datetime.strptime(until_str, '%Y-%m-%d')
-        until_plus_1 = (dt_until + timedelta(days=1)).strftime('%Y-%m-%d')
-    except Exception:
-        until_plus_1 = until_str
-
     env = os.environ.copy()
     env["PYTHONUNBUFFERED"] = "1"
     env["SCRAPE_SINCE"] = since_str
-    env["SCRAPE_UNTIL"] = until_plus_1
+    env["SCRAPE_UNTIL"] = until_str
     env["SCRAPE_TARGETED"] = "1"
     env["SCRAPE_RAW_MODE"] = "1"
     if start_kw:
@@ -162,24 +155,53 @@ def run_single_platform(platform_key, since_str=DEFAULT_SINCE, until_str=DEFAULT
         print(f"⏩ [JUMP] Memulai scraping dari keyword #{start_kw} ke atas")
 
     print(f"\n▶ [TAHAP 1: SCRAPING MURNI] Menjalankan {display_name}...")
-    cmd = [sys.executable, "-u", script_name]
+    cmd = [sys.executable, "-u", script_name] + list(extra_args or [])
 
+    proc = None
+    interrupted = False
     try:
-        ret = subprocess.run(cmd, cwd=CELLS_DIR, env=env)
+        proc = subprocess.Popen(cmd, cwd=CELLS_DIR, env=env)
+        while proc.poll() is None:
+            try:
+                proc.wait(timeout=0.5)
+            except subprocess.TimeoutExpired:
+                pass
+    except KeyboardInterrupt:
+        interrupted = True
+        print(f"\n⚠️ Ctrl+C terdeteksi — menunggu {display_name} menyelesaikan save CSV atomik sebelum berhenti...")
+        import time as _t
+        deadline = _t.time() + 20.0
+        while proc is not None and proc.poll() is None and _t.time() < deadline:
+            try:
+                proc.wait(timeout=0.5)
+            except subprocess.TimeoutExpired:
+                pass
+            except KeyboardInterrupt:
+                pass
+        if proc is not None and proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except Exception:
+                proc.kill()
+    finally:
         total_after, in_range_after = count_platform_stats(csv_file, since_str, until_str)
         added = max(0, total_after - total_before)
         added_in_range = max(0, in_range_after - in_range_before)
 
         print("\n" + "-" * 72)
-        print(f"✅ [SELESAI SCRAPING] {display_name}:")
+        if interrupted:
+            print(f"🛑 [TERJEDA AMAN] {display_name}:")
+        else:
+            print(f"✅ [SELESAI SCRAPING] {display_name}:")
         print(f"   - Data baru ditambahkan                 : +{added:,} baris")
         print(f"   - Tambahan di rentang ({since_str} - sekarang): +{added_in_range:,} baris")
         print(f"   - Total akhir di {csv_file:<22} : {total_after:,} baris ({in_range_after:,} periode target)")
         print("-" * 72)
-        return ret.returncode == 0
-    except KeyboardInterrupt:
-        print(f"\n⚠️ Proses scraping {display_name} dihentikan pengguna.")
-        return False
+
+    if interrupted:
+        return None
+    return proc is not None and proc.returncode == 0
 
 def run_stage_cleaning():
     """TAHAP 2: Hanya menggabungkan CSV mentah & menyaring topik yang melenceng (TANPA LABELING)."""
@@ -203,8 +225,9 @@ def run_stage_cleaning():
             return False
         print("\n" + "=" * 78)
         print("✅ TAHAP 2 (CLEANING DATA) SELESAI!")
-        print("   - Data Bersih  : ScrapeData/FINAL_ALL_DATA.csv & data/master_scraped_corpus.csv")
-        print("   - Data Dibuang : ScrapeData/DATA_YANG_DIBUANG_CLEANING.csv")
+        print("   - Data Bersih     : ScrapeData/FINAL_ALL_DATA.csv")
+        print("   - Upload ke Drive : data/master_scraped_corpus.parquet (atau data/master_scraped_corpus.csv)")
+        print("   - Data Dibuang    : ScrapeData/DATA_YANG_DIBUANG_CLEANING.csv")
         print("👉 Silakan cek hasil cleaning terlebih dahulu.")
         print("👉 Jika sudah siap lanjut ke TAHAP 3 (Labeling Sentimen & Emosi), jalankan:")
         print("   python scraped_nov05_now.py label")
@@ -348,8 +371,42 @@ def main():
         default=None,
         help="Nomor urut keyword awal untuk memulai"
     )
+    parser.add_argument(
+        '--keyword', '-k',
+        type=str,
+        default=None,
+        help="Scrape langsung keyword tertentu (misal: \"Menteri Pekerjaan Umum\")"
+    )
+    parser.add_argument(
+        '--from-keyword', '--start-from',
+        dest='from_keyword',
+        type=str,
+        default=None,
+        help="Mulai scraping dari keyword tertentu hingga selesai"
+    )
+    parser.add_argument(
+        '--topic', '-t',
+        type=str,
+        default=None,
+        help="Filter topik tertentu (Kementerian_PU / Menteri_PU)"
+    )
+    parser.add_argument(
+        '--rescan', '--find-new', '--refresh-urls',
+        dest='rescan',
+        action='store_true',
+        help="Cari URL baru di Instagram sambil mempertahankan antrean URL yang sudah ada"
+    )
 
     args = parser.parse_args()
+    extra_args = []
+    if args.topic:
+        extra_args.extend(['--topic', args.topic])
+    if args.keyword:
+        extra_args.extend(['--keyword', args.keyword])
+    if args.from_keyword:
+        extra_args.extend(['--from-keyword', args.from_keyword])
+    if args.rescan:
+        extra_args.append('--rescan')
     target_action = args.action
 
     if target_action == 'status':
@@ -385,7 +442,10 @@ def main():
     if target_action == 'all':
         print_banner("TAHAP 1: SCRAPING MURNI SEMUA 7 PLATFORM", args.since, args.until)
         for p in PLATFORM_MAP.keys():
-            run_single_platform(p, args.since, args.until, start_kw=args.start_kw)
+            status = run_single_platform(p, args.since, args.until, start_kw=args.start_kw, extra_args=extra_args)
+            if status is None:
+                print("\n🛑 Scraping semua platform dihentikan sementara oleh user (data aman tersimpan).")
+                return
         print("\n" + "=" * 78)
         print("🎉 TAHAP 1 (SCRAPING MURNI 7 PLATFORM) SELESAI!")
         print("   Seluruh data mentah dari keyword telah disimpan di folder ScrapeData/.")
@@ -398,7 +458,7 @@ def main():
     # TAHAP 1: SCRAPING SATU PLATFORM MURNI
     if target_action in PLATFORM_MAP:
         print_banner(f"TAHAP 1: SCRAPING MURNI - {PLATFORM_MAP[target_action][2].upper()}", args.since, args.until)
-        run_single_platform(target_action, args.since, args.until, start_kw=args.start_kw)
+        run_single_platform(target_action, args.since, args.until, start_kw=args.start_kw, extra_args=extra_args)
         print(f"\n💡 Data mentah {PLATFORM_MAP[target_action][2]} selesai disimpan.")
         print(f"   Jika seluruh platform yang diinginkan sudah di-scrape, lanjut ke Tahap 2 (Cleaning):")
         print(f"   python scraped_nov05_now.py clean")

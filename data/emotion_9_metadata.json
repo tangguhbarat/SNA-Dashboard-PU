@@ -1,5 +1,114 @@
 {
-  "classes": [
+  "model_name": "indobenchmark/indobert-base-p1",
+  "accuracy": 0.832737030411449,
+  "test_accuracy": 0.832737030411449,
+  "macro_precision": 0.833046231509226,
+  "macro_recall": 0.7126653098329601,
+  "macro_f1": 0.7496007194615563,
+  "weighted_f1": 0.8314703404005769,
+  "implied_sentiment_consistency": 0.889087656529517,
+  "confusion_matrix": [
+    [
+      314,
+      4,
+      9,
+      0,
+      1,
+      0,
+      0,
+      0,
+      22
+    ],
+    [
+      7,
+      17,
+      4,
+      0,
+      0,
+      0,
+      0,
+      0,
+      5
+    ],
+    [
+      17,
+      2,
+      108,
+      0,
+      0,
+      0,
+      2,
+      1,
+      7
+    ],
+    [
+      0,
+      0,
+      1,
+      33,
+      0,
+      0,
+      3,
+      1,
+      9
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      9,
+      0,
+      7,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      0,
+      1
+    ],
+    [
+      2,
+      0,
+      0,
+      0,
+      2,
+      0,
+      92,
+      4,
+      5
+    ],
+    [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      71,
+      5
+    ],
+    [
+      39,
+      10,
+      7,
+      0,
+      0,
+      0,
+      6,
+      2,
+      286
+    ]
+  ],
+  "label_names": [
     "Trust",
     "Anticipation",
     "Joy",
@@ -10,28 +119,6 @@
     "Surprise",
     "Neutral"
   ],
-  "label2id": {
-    "Trust": 0,
-    "Anticipation": 1,
-    "Joy": 2,
-    "Disgust": 3,
-    "Fear": 4,
-    "Sadness": 5,
-    "Anger": 6,
-    "Surprise": 7,
-    "Neutral": 8
-  },
-  "id2label": {
-    "0": "Trust",
-    "1": "Anticipation",
-    "2": "Joy",
-    "3": "Disgust",
-    "4": "Fear",
-    "5": "Sadness",
-    "6": "Anger",
-    "7": "Surprise",
-    "8": "Neutral"
-  },
   "emotion_to_sentiment": {
     "Trust": "Positif",
     "Anticipation": "Positif",
@@ -43,8 +130,15 @@
     "Surprise": "Netral",
     "Neutral": "Netral"
   },
-  "samples_per_class": 3500,
-  "total_train": 16453,
-  "total_val": 2057,
-  "total_test": 2057
+  "labels": [
+    "Trust",
+    "Anticipation",
+    "Joy",
+    "Disgust",
+    "Fear",
+    "Sadness",
+    "Anger",
+    "Surprise",
+    "Neutral"
+  ]
 }

@@ -101,8 +101,14 @@ from src.executive_slides import (
 )
 
 # Weekly Executive Monitoring Report (21 Slide Deck)
+import importlib
 import src.mh_style
 import src.mh_weekly_report
+_mh_mtime = os.path.getmtime(src.mh_weekly_report.__file__)
+if getattr(src.mh_weekly_report, "_LOADED_MTIME", None) != _mh_mtime:
+    importlib.reload(src.mh_style)
+    importlib.reload(src.mh_weekly_report)
+    src.mh_weekly_report._LOADED_MTIME = _mh_mtime
 from src.test_sentiment_page import render_test_sentiment_page
 from src.mh_weekly_report import (
     render_slide_1_cover,
@@ -334,12 +340,6 @@ st.markdown("""
         margin: 0 !important;
     }
 
-    /* Executive Card Wrapper for Streamlit Bordered Containers (preserve scroll on fixed-height containers) */
-    div[data-testid="stVerticalBlockBorderWrapper"]:not([style*="height"]),
-    div[data-testid="stVerticalBlockBorderWrapper"]:not([style*="height"]) > div > div[data-testid="stVerticalBlock"] {
-        overflow: visible;
-    }
-    
     /* Plotly Chart Integration: Clean layout, absolutely NO scrollbars, NO collision, seamless container fit */
     div[data-testid="stPlotlyChart"] {
         background-color: transparent !important;

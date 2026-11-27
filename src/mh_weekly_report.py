@@ -3475,15 +3475,9 @@ def render_slide_sentiment_search(df, selected_topic='Semua', topic_label=None, 
 </div>""")
 
         scroll_box_html = (
-            '<style>'
-            '.mh-supp4-scroll-box::-webkit-scrollbar { width: 7px; }'
-            '.mh-supp4-scroll-box::-webkit-scrollbar-track { background: #F1F5F9; border-radius: 8px; }'
-            '.mh-supp4-scroll-box::-webkit-scrollbar-thumb { background: #94A3B8; border-radius: 8px; }'
-            '.mh-supp4-scroll-box::-webkit-scrollbar-thumb:hover { background: #64748B; }'
-            '</style>'
-            '<div class="mh-supp4-scroll-box" style="height:460px; max-height:460px; overflow-y:auto !important; overflow-x:hidden !important; '
-            'padding:12px 14px; background:#F8FAFC; border:1px solid #CBD5E1; border-radius:10px; '
-            'box-sizing:border-box; margin-bottom:16px; display:block; position:relative;">'
+            '<div style="height:540px; max-height:540px; overflow-y:auto; overflow-x:hidden; '
+            'padding:12px; background:#F8FAFC; border:1px solid #CBD5E1; border-radius:10px; '
+            'box-sizing:border-box; margin-bottom:14px;">'
             + "".join(cards_html)
             + '</div>'
         )

@@ -334,9 +334,9 @@ st.markdown("""
         margin: 0 !important;
     }
 
-    /* Executive Card Wrapper for Streamlit Bordered Containers */
-    div[data-testid="stVerticalBlockBorderWrapper"],
-    div[data-testid="stVerticalBlock"] {
+    /* Executive Card Wrapper for Streamlit Bordered Containers (preserve scroll on fixed-height containers) */
+    div[data-testid="stVerticalBlockBorderWrapper"]:not([style*="height"]),
+    div[data-testid="stVerticalBlockBorderWrapper"]:not([style*="height"]) > div > div[data-testid="stVerticalBlock"] {
         overflow: visible;
     }
     

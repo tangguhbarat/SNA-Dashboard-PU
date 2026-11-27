@@ -3415,34 +3415,45 @@ def render_slide_sentiment_search(df, selected_topic='Semua', topic_label=None, 
             st.info(empty_msg)
             return
 
-        show_all = True
         if n_sub > 120:
             c_info, c_chk = st.columns([3, 1.3])
             with c_info:
                 st.caption(f"Menampilkan daftar scrollable ({n_sub:,} postingan). Gulir ke bawah di dalam kotak untuk membaca seluruh hasil.")
             with c_chk:
                 show_all = st.checkbox(f"Tampilkan semua {n_sub:,} kartu", value=False, key=f"mh_supp4_all_{tab_key}")
-            df_iter = sub_df if show_all else sub_df.head(120)
+            df_iter = sub_df.head(500) if show_all else sub_df.head(120)
         else:
             st.caption(f"Menampilkan seluruh {n_sub:,} postingan (gulir di dalam panel di bawah).")
             df_iter = sub_df
 
+        s_col_vals = df_iter['sentiment_name'].astype(str) if 'sentiment_name' in df_iter.columns else pd.Series('Netral', index=df_iter.index)
+        e_col_vals = df_iter['emotion'].astype(str) if 'emotion' in df_iter.columns else pd.Series('Neutral', index=df_iter.index)
+        p_col_vals = df_iter['platform'].astype(str) if 'platform' in df_iter.columns else pd.Series('Web', index=df_iter.index)
+        a_col_vals = df_iter['author'].astype(str) if 'author' in df_iter.columns else pd.Series('Anonim', index=df_iter.index)
+        d_col_vals = df_iter['date_str'].astype(str) if 'date_str' in df_iter.columns else pd.Series('-', index=df_iter.index)
+        r_col_vals = df_iter['detected_region'].astype(str) if 'detected_region' in df_iter.columns else pd.Series('Nasional', index=df_iter.index)
+        lk_vals = pd.to_numeric(df_iter['likes'], errors='coerce').fillna(0).astype(int) if 'likes' in df_iter.columns else pd.Series(0, index=df_iter.index)
+        cm_vals = pd.to_numeric(df_iter['comments'], errors='coerce').fillna(0).astype(int) if 'comments' in df_iter.columns else pd.Series(0, index=df_iter.index)
+        sh_vals = pd.to_numeric(df_iter['shares'], errors='coerce').fillna(0).astype(int) if 'shares' in df_iter.columns else pd.Series(0, index=df_iter.index)
+        rp_vals = pd.to_numeric(df_iter['reposts'], errors='coerce').fillna(0).astype(int) if 'reposts' in df_iter.columns else pd.Series(0, index=df_iter.index)
+        u_vals = df_iter['url'].fillna('').astype(str) if 'url' in df_iter.columns else pd.Series('', index=df_iter.index)
+        txt_vals = (df_iter['raw_content'] if 'raw_content' in df_iter.columns else df_iter.get('cleaned_content', pd.Series('', index=df_iter.index))).fillna('').astype(str)
+
         cards_html = []
-        for _, r in df_iter.iterrows():
-            s_nm = str(r.get('sentiment_name', 'Netral'))
+        for s_nm, emo_raw, plat_raw, auth_raw, dt_raw, reg_raw, likes_v, comm_v, sh_raw, rp_raw, url_raw, body_raw in zip(
+            s_col_vals, e_col_vals, p_col_vals, a_col_vals, d_col_vals, r_col_vals, lk_vals, cm_vals, sh_vals, rp_vals, u_vals, txt_vals
+        ):
             s_col = '#10B981' if s_nm == 'Positif' else ('#EF4444' if s_nm == 'Negatif' else '#64748B')
             s_bg = '#ECFDF5' if s_nm == 'Positif' else ('#FEF2F2' if s_nm == 'Negatif' else '#F8FAFC')
-            emo_nm = _html.escape(str(r.get('emotion', 'Neutral')))
-            plat_nm = _html.escape(str(r.get('platform', 'Web')))
-            auth_nm = _html.escape(str(r.get('author', 'Anonim')).strip()[:28])
-            dt_nm = _html.escape(str(r.get('date_str', '-')))
-            reg_nm = _html.escape(str(r.get('detected_region', 'Nasional')))
-            likes_v = int(r.get('likes', 0) if pd.notna(r.get('likes')) else 0)
-            comm_v = int(r.get('comments', 0) if pd.notna(r.get('comments')) else 0)
-            sh_v = int(max(r.get('shares', 0) if pd.notna(r.get('shares')) else 0, r.get('reposts', 0) if pd.notna(r.get('reposts')) else 0))
-            url_v = str(r.get('url', '')).strip()
+            emo_nm = _html.escape(emo_raw)
+            plat_nm = _html.escape(plat_raw)
+            auth_nm = _html.escape(auth_raw.strip()[:28])
+            dt_nm = _html.escape(dt_raw)
+            reg_nm = _html.escape(reg_raw)
+            sh_v = max(sh_raw, rp_raw)
+            url_v = url_raw.strip()
             link_html = f'<a href="{_html.escape(url_v)}" target="_blank" rel="noopener noreferrer" style="color:#2563EB; font-weight:700; text-decoration:none; background:#EFF6FF; padding:2px 8px; border-radius:4px; font-size:10px;">Buka Sumber ↗</a>' if url_v.startswith("http") else ""
-            body_hl = _highlight_text(r.get('raw_content', r.get('cleaned_content', '')))
+            body_hl = _highlight_text(body_raw)
 
             cards_html.append(f"""<div style="background:#FFFFFF; border:1px solid #E2E8F0; border-left:4px solid {s_col}; border-radius:8px; padding:11px 14px; margin-bottom:9px; box-shadow:0 1px 2px rgba(0,0,0,0.02);">
 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
@@ -3458,13 +3469,25 @@ def render_slide_sentiment_search(df, selected_topic='Semua', topic_label=None, 
 </div>
 <div style="font-size:11.5px; color:#1E293B; line-height:1.5; margin-bottom:7px;">{body_hl}</div>
 <div style="display:flex; justify-content:space-between; align-items:center; font-size:10px; color:#64748B; border-top:1px solid #F1F5F9; padding-top:5px;">
-    <span>❤️ {likes_v:,} &bull; 💬 {comm_v:,} &bull; 🔁 {sh_v:,}</span>
+    <span>&#10084; {likes_v:,} &bull; &#128172; {comm_v:,} &bull; &#128257; {sh_v:,}</span>
     {link_html}
 </div>
 </div>""")
 
-        with st.container(height=540, border=True):
-            render_html("".join(cards_html))
+        scroll_box_html = (
+            '<style>'
+            '.mh-supp4-scroll-box::-webkit-scrollbar { width: 7px; }'
+            '.mh-supp4-scroll-box::-webkit-scrollbar-track { background: #F1F5F9; border-radius: 8px; }'
+            '.mh-supp4-scroll-box::-webkit-scrollbar-thumb { background: #94A3B8; border-radius: 8px; }'
+            '.mh-supp4-scroll-box::-webkit-scrollbar-thumb:hover { background: #64748B; }'
+            '</style>'
+            '<div class="mh-supp4-scroll-box" style="height:460px; max-height:460px; overflow-y:auto !important; overflow-x:hidden !important; '
+            'padding:12px 14px; background:#F8FAFC; border:1px solid #CBD5E1; border-radius:10px; '
+            'box-sizing:border-box; margin-bottom:16px; display:block; position:relative;">'
+            + "".join(cards_html)
+            + '</div>'
+        )
+        render_html(scroll_box_html)
 
     # 5. Tab Scrollable per Sentimen + Tabel Lengkap 100% Data
     t_neg, t_pos, t_net, t_all = st.tabs([

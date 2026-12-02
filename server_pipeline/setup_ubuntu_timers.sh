@@ -27,7 +27,7 @@ if ! command -v google-chrome >/dev/null 2>&1; then
 fi
 
 echo "[2/5] Menginstal paket Python scraper & Playwright Chromium di .venv..."
-"$APP_DIR/.venv/bin/pip" install -q python-dotenv requests beautifulsoup4 lxml feedparser selenium webdriver-manager playwright nest_asyncio scikit-learn
+"$APP_DIR/.venv/bin/pip" install -q python-dotenv requests beautifulsoup4 lxml feedparser selenium webdriver-manager undetected-chromedriver playwright nest_asyncio scikit-learn
 "$APP_DIR/.venv/bin/playwright" install chromium
 sudo "$APP_DIR/.venv/bin/playwright" install-deps chromium || true
 
@@ -48,7 +48,7 @@ Wants=network-online.target
 Type=oneshot
 User=${USER_NAME}
 WorkingDirectory=${APP_DIR}
-ExecStart=${VENV_PY} -m server_pipeline.orchestrator --mode fast30
+ExecStart=/usr/bin/xvfb-run -a --server-args="-screen 0 1920x1080x24" ${VENV_PY} -m server_pipeline.orchestrator --mode fast30
 TimeoutStartSec=2400
 EOF
 
@@ -76,7 +76,7 @@ Wants=network-online.target
 Type=oneshot
 User=${USER_NAME}
 WorkingDirectory=${APP_DIR}
-ExecStart=${VENV_PY} -m server_pipeline.orchestrator --mode daily00
+ExecStart=/usr/bin/xvfb-run -a --server-args="-screen 0 1920x1080x24" ${VENV_PY} -m server_pipeline.orchestrator --mode daily00
 TimeoutStartSec=7200
 EOF
 

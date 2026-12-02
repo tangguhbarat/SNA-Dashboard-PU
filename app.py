@@ -484,18 +484,17 @@ with st.sidebar:
     min_date = df_raw['date'].min().date()
     max_date = df_raw['date'].max().date()
     
-    # Default: 5 November 2026 s/d 27 November 2026
+    # Default: 5 November 2026 s/d tanggal data terbaru otomatis (dinamis mengikuti auto-scrape 30 menit)
     default_start = max(min_date, datetime.date(2026, 11, 5))
-    target_end = datetime.date(2026, 11, 27)
-    max_date_boundary = max(max_date, target_end)
-    default_end = min(max_date_boundary, target_end)
+    max_date_boundary = max(max_date, datetime.date(2026, 11, 27))
+    default_end = max_date
     
     date_range = st.date_input(
         "Rentang Waktu:",
         value=(default_start, default_end),
         min_value=min_date,
         max_value=max_date_boundary,
-        help="Rentang waktu analisis data (default: 5 November 2026 s/d 27 November 2026)"
+        help="Rentang waktu analisis data (otomatis menyesuaikan tanggal data terbaru)"
     )
     
     start_d, end_d = None, None

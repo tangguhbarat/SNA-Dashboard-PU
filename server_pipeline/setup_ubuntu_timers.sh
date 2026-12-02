@@ -1,0 +1,128 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# ONE-CLICK UBUNTU SERVER INSTALLER FOR KEMENPU 24/7 AUTO-PIPELINE
+# Server: chickuro@100.71.56.44 (Core i7, 32GB RAM, Ubuntu LTS)
+# Schedules:
+#   1. kemenpu-fast30.timer  -> Tiap 30 menit (News + X + FB + IndoBERT + Publish)
+#   2. kemenpu-daily00.timer -> Tiap jam 00:00 WIB (YT + IG + Threads + TikTok + SNA + Publish)
+#   3. kemenpu-retrain.timer -> Tiap Minggu jam 02:00 WIB (Fine-Tuning IndoBERT Active Learning)
+# ==============================================================================
+set -euo pipefail
+
+APP_DIR="${APP_DIR:-$HOME/SNA-KEMENPU}"
+VENV_PY="$APP_DIR/.venv/bin/python"
+USER_NAME="$(whoami)"
+
+echo "[1/5] Memastikan timezone Asia/Jakarta (WIB) & paket sistem headless browser..."
+sudo timedatectl set-timezone Asia/Jakarta
+sudo apt-get update -y
+sudo apt-get install -y wget gnupg ca-certificates unzip xvfb
+
+# Install Google Chrome Stable (dibutuhkan oleh Selenium X/Threads/TikTok headless)
+if ! command -v google-chrome >/dev/null 2>&1; then
+    echo "Menginstal Google Chrome Stable untuk headless scraping..."
+    wget -q -O /tmp/google-chrome.deb https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+    sudo apt-get install -y /tmp/google-chrome.deb
+    rm -f /tmp/google-chrome.deb
+fi
+
+echo "[2/5] Menginstal paket Python scraper & Playwright Chromium di .venv..."
+"$APP_DIR/.venv/bin/pip" install -q python-dotenv requests beautifulsoup4 lxml feedparser selenium webdriver-manager playwright nest_asyncio scikit-learn
+"$APP_DIR/.venv/bin/playwright" install chromium
+sudo "$APP_DIR/.venv/bin/playwright" install-deps chromium || true
+
+echo "[3/5] Menginisialisasi SQLite Master Warehouse & cabang data-live..."
+cd "$APP_DIR"
+"$VENV_PY" -m server_pipeline.orchestrator --mode init
+
+echo "[4/5] Mendaftarkan Systemd Services & Timers..."
+
+# --- A. Siklus 30 Menit (News, X, Facebook) ---
+sudo tee /etc/systemd/system/kemenpu-fast30.service > /dev/null << EOF
+[Unit]
+Description=KemenPU 30-Minute Auto Scraper & IndoBERT Labeler (News, X, FB)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=${USER_NAME}
+WorkingDirectory=${APP_DIR}
+ExecStart=${VENV_PY} -m server_pipeline.orchestrator --mode fast30
+TimeoutStartSec=2400
+EOF
+
+sudo tee /etc/systemd/system/kemenpu-fast30.timer > /dev/null << 'EOF'
+[Unit]
+Description=Run KemenPU Fast Scraper every 30 minutes
+
+[Timer]
+OnCalendar=*:0/30
+Persistent=true
+RandomizedDelaySec=20
+
+[Install]
+WantedBy=timers.target
+EOF
+
+# --- B. Siklus Harian 00:00 WIB (YouTube, IG, Threads, TikTok + Full SNA) ---
+sudo tee /etc/systemd/system/kemenpu-daily00.service > /dev/null << EOF
+[Unit]
+Description=KemenPU Daily 00:00 WIB Scraper & SNA Rebuilder (YT, IG, Threads, TikTok)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=${USER_NAME}
+WorkingDirectory=${APP_DIR}
+ExecStart=${VENV_PY} -m server_pipeline.orchestrator --mode daily00
+TimeoutStartSec=7200
+EOF
+
+sudo tee /etc/systemd/system/kemenpu-daily00.timer > /dev/null << 'EOF'
+[Unit]
+Description=Run KemenPU Full Social Scraper daily at 00:00 WIB
+
+[Timer]
+OnCalendar=*-*-* 00:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+
+# --- C. Siklus Mingguan Minggu 02:00 WIB (IndoBERT Active-Learning Retrain) ---
+sudo tee /etc/systemd/system/kemenpu-retrain.service > /dev/null << EOF
+[Unit]
+Description=KemenPU Weekly IndoBERT Active-Learning Fine-Tuning
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=${USER_NAME}
+WorkingDirectory=${APP_DIR}
+ExecStart=${VENV_PY} -m server_pipeline.orchestrator --mode retrain
+TimeoutStartSec=14400
+EOF
+
+sudo tee /etc/systemd/system/kemenpu-retrain.timer > /dev/null << 'EOF'
+[Unit]
+Description=Run KemenPU Weekly IndoBERT Retraining every Sunday at 02:00 WIB
+
+[Timer]
+OnCalendar=Sun *-*-* 02:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+
+echo "[5/5] Mengaktifkan seluruh jadwal otomatis..."
+sudo systemctl daemon-reload
+sudo systemctl enable --now kemenpu-fast30.timer kemenpu-daily00.timer kemenpu-retrain.timer
+
+echo "=================================================================="
+echo "SUKSES! Jadwal Otomatis Server KemenPU Aktif:"
+systemctl list-timers --all | grep kemenpu || true
+echo "=================================================================="

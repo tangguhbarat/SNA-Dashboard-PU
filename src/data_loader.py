@@ -139,7 +139,67 @@ def extract_emojis(text):
     import emoji
     return [c for c in text if c in emoji.EMOJI_DATA]
 
-CORPUS_CACHE_VERSION = "2026-11-27-guardrail-v3"
+CORPUS_CACHE_VERSION = "2026-12-03-live-feed-v4"
+LIVE_GITHUB_REPO = os.environ.get("GITHUB_REPO", "tangguhbarat/SNA-Dashboard-PU").strip()
+LIVE_RAW_BASE = f"https://raw.githubusercontent.com/{LIVE_GITHUB_REPO}/data-live/data"
+
+
+@st.cache_data(ttl=1800, show_spinner=False)
+def _sync_live_data_if_newer() -> float:
+    """
+    Checks GitHub's bloat-free `data-live` branch every 30 minutes (`ttl=1800`).
+    If the Ubuntu server (`100.71.56.44`) published newer scraped & labeled data,
+    atomically downloads `enriched_corpus_for_sna.parquet` and SNA summaries
+    without restarting Streamlit Cloud!
+    """
+    import json
+    import urllib.request
+
+    manifest_url = f"{LIVE_RAW_BASE}/live_manifest.json"
+    local_manifest_path = os.path.join(DATA_DIR, "live_manifest.json")
+    try:
+        req = urllib.request.Request(manifest_url, headers={"Cache-Control": "no-cache"})
+        with urllib.request.urlopen(req, timeout=3.5) as resp:
+            remote_manifest = json.loads(resp.read().decode("utf-8", errors="ignore"))
+        remote_epoch = int(remote_manifest.get("updated_epoch", 0))
+    except Exception:
+        return os.path.getmtime(PARQUET_PATH) if os.path.exists(PARQUET_PATH) else 0.0
+
+    local_epoch = 0
+    if os.path.exists(local_manifest_path):
+        try:
+            with open(local_manifest_path, "r", encoding="utf-8") as lf:
+                local_epoch = int(json.load(lf).get("updated_epoch", 0))
+        except Exception:
+            local_epoch = 0
+
+    if remote_epoch > local_epoch:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        files_to_pull = [
+            "enriched_corpus_for_sna.parquet",
+            "all_topics_sna_summary.json",
+            "kementerian_pu_sna_summary.json",
+            "menteri_pu_sna_summary.json",
+            "live_manifest.json",
+        ]
+        for fname in files_to_pull:
+            try:
+                f_url = f"{LIVE_RAW_BASE}/{fname}"
+                dst = os.path.join(DATA_DIR, fname)
+                tmp_dst = dst + ".dl_tmp"
+                with urllib.request.urlopen(f_url, timeout=15) as r_f, open(tmp_dst, "wb") as out_f:
+                    out_f.write(r_f.read())
+                if os.path.getsize(tmp_dst) > 20:
+                    os.replace(tmp_dst, dst)
+            except Exception:
+                if os.path.exists(dst + ".dl_tmp"):
+                    try:
+                        os.remove(dst + ".dl_tmp")
+                    except Exception:
+                        pass
+
+    return os.path.getmtime(PARQUET_PATH) if os.path.exists(PARQUET_PATH) else 0.0
+
 
 @st.cache_resource(show_spinner=False)
 def _load_main_data_cached(file_mtime: float, cache_version: str = CORPUS_CACHE_VERSION):
@@ -262,8 +322,10 @@ def _load_main_data_cached(file_mtime: float, cache_version: str = CORPUS_CACHE_
     return df
 
 def load_main_data():
-    target_path = PARQUET_PATH if os.path.exists(PARQUET_PATH) else CSV_PATH
-    mtime = os.path.getmtime(target_path) if os.path.exists(target_path) else 0.0
+    mtime = _sync_live_data_if_newer()
+    if mtime == 0.0:
+        target_path = PARQUET_PATH if os.path.exists(PARQUET_PATH) else CSV_PATH
+        mtime = os.path.getmtime(target_path) if os.path.exists(target_path) else 0.0
     return _load_main_data_cached(mtime, CORPUS_CACHE_VERSION)
 
 def filter_dataset(df, selected_topic='Semua', selected_platform='Semua', start_date=None, end_date=None):

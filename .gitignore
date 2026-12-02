@@ -7,6 +7,10 @@ env/
 .env*
 .streamlit/secrets.toml
 accounts.db
+*.db
+*.db-wal
+*.db-shm
+server_pipeline/logs/
 
 # Python Cache
 __pycache__/

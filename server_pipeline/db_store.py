@@ -127,6 +127,16 @@ def get_connection(db_path: str = DB_PATH) -> sqlite3.Connection:
     conn.execute("CREATE INDEX IF NOT EXISTS idx_posts_labeled ON posts(is_labeled);")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_posts_date ON posts(date_str);")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_posts_platform ON posts(platform);")
+    conn.execute(
+        """
+        UPDATE posts SET location = ''
+        WHERE location != '' AND (
+            LOWER(TRIM(location)) IN ('locations', 'lokasi', 'explore', 'instagram', 'menteri pu', 'kemenhub', 'dody hanggodo', 'menteri dody')
+            OR (platform = 'News' AND LENGTH(location) > 26)
+        );
+        """
+    )
+    conn.commit()
     return conn
 
 

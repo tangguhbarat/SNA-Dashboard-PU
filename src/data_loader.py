@@ -139,7 +139,7 @@ def extract_emojis(text):
     import emoji
     return [c for c in text if c in emoji.EMOJI_DATA]
 
-CORPUS_CACHE_VERSION = "2026-12-04-live-feed-v5"
+CORPUS_CACHE_VERSION = "2026-12-04-live-feed-v6"
 LIVE_GITHUB_REPO = os.environ.get("GITHUB_REPO", "tangguhbarat/SNA-Dashboard-PU").strip()
 LIVE_RAW_BASE = f"https://raw.githubusercontent.com/{LIVE_GITHUB_REPO}/data-live/data"
 
@@ -223,6 +223,7 @@ def _load_main_data_cached(file_mtime: float, cache_version: str = CORPUS_CACHE_
             df[col] = df[col].fillna('').astype(str)
     if 'location' in df.columns:
         df['location'] = df['location'].replace({'nan': '', 'None': '', 'none': '', 'NaN': ''})
+        df.loc[df['location'].str.strip().str.lower().isin({'locations', 'lokasi', 'explore', 'instagram', 'menteri pu', 'kemenhub', 'dody hanggodo', 'menteri dody'}), 'location'] = ''
     else:
         df['location'] = ''
 

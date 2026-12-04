@@ -73,17 +73,17 @@ Environment="SNA_ROOM_HOME=${ROOM_HOME}"
 Environment="SNA_ROOM_LOCK_DIR=${LOCKS_DIR}"
 PrivateTmp=yes
 ExecStart=/usr/bin/xvfb-run -a --server-args="-screen 0 1920x1080x24" ${VENV_PY} -m server_pipeline.orchestrator --mode fast30
-TimeoutStartSec=2400
+TimeoutStartSec=1800
 EOF
 
 sudo tee /etc/systemd/system/kemenpu-fast30.timer > /dev/null << 'EOF'
 [Unit]
-Description=Run KemenPU Fast Scraper every 30 minutes
+Description=Run KemenPU Fast Scraper every 30 minutes (06:00 - 23:30 WIB)
 
 [Timer]
-OnCalendar=*:0/30
-Persistent=true
-RandomizedDelaySec=20
+OnCalendar=*-*-* 06,07,08,09,10,11,12,13,14,15,16,17,18,19,20,21,22,23:00,30:00
+Persistent=false
+RandomizedDelaySec=15
 
 [Install]
 WantedBy=timers.target
@@ -110,12 +110,12 @@ Environment="SNA_ROOM_HOME=${ROOM_HOME}"
 Environment="SNA_ROOM_LOCK_DIR=${LOCKS_DIR}"
 PrivateTmp=yes
 ExecStart=/usr/bin/xvfb-run -a --server-args="-screen 0 1920x1080x24" ${VENV_PY} -m server_pipeline.orchestrator --mode daily00
-TimeoutStartSec=7200
+TimeoutStartSec=10500
 EOF
 
 sudo tee /etc/systemd/system/kemenpu-daily00.timer > /dev/null << 'EOF'
 [Unit]
-Description=Run KemenPU Full Social Scraper daily at 00:00 WIB
+Description=Run KemenPU Overnight Social Scraper (00:00 - ~02:55 WIB)
 
 [Timer]
 OnCalendar=*-*-* 00:00:00
@@ -150,10 +150,10 @@ EOF
 
 sudo tee /etc/systemd/system/kemenpu-retrain.timer > /dev/null << 'EOF'
 [Unit]
-Description=Run KemenPU Weekly IndoBERT Retraining every Sunday at 02:00 WIB
+Description=Run KemenPU Weekly IndoBERT Retraining every Sunday at 02:45 WIB
 
 [Timer]
-OnCalendar=Sun *-*-* 02:00:00
+OnCalendar=Sun *-*-* 02:45:00
 Persistent=true
 
 [Install]

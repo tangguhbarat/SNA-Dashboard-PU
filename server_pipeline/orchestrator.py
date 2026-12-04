@@ -62,7 +62,7 @@ LOCK_PATH = os.path.join(ROOT_DIR, "data", ".pipeline_orchestrator.lock")
 
 
 @contextmanager
-def pipeline_file_lock(lock_path: str = LOCK_PATH, wait_seconds: int = 4500):
+def pipeline_file_lock(lock_path: str = LOCK_PATH, wait_seconds: int = 11500):
     """Cross-platform process lock so 00:00 daily and 00:30 fast jobs queue safely."""
     os.makedirs(os.path.dirname(lock_path), exist_ok=True)
     fh = open(lock_path, "a+")
@@ -336,12 +336,12 @@ def main():
                 }
 
                 # News + X + Facebook berjalan PARALEL (profil Chrome terpisah, CSV terpisah).
-                # FB diberi jendela terpanjang (~23 menit) + Estafet Keyword agar semua keyword tercover bergiliran.
+                # Batas FB 12 menit (720s) + Estafet Keyword agar PU (:00-:13) & LII (:15-:28) tidak antre bentrok.
                 _run_scrapers_parallel(
                     [
-                        ("run_news_only.py", [], {**fast_env, "TARGET_RESULTS": news_target}, 540),
-                        ("run_twitter_only.py", ["--no-slice", "--relay"], {**fast_env, "TW_RELAY": "1"}, 900),
-                        ("run_facebook_only.py", ["--relay"], {**fast_env, "FB_RELAY": "1"}, int(os.environ.get("FAST30_FB_TIMEOUT", "1380"))),
+                        ("run_news_only.py", [], {**fast_env, "TARGET_RESULTS": news_target}, 480),
+                        ("run_twitter_only.py", ["--no-slice", "--relay"], {**fast_env, "TW_RELAY": "1"}, 660),
+                        ("run_facebook_only.py", ["--relay"], {**fast_env, "FB_RELAY": "1"}, int(os.environ.get("FAST30_FB_TIMEOUT", "720"))),
                     ],
                     stagger_sec=6.0,
                 )
@@ -370,12 +370,13 @@ def main():
                     "THREADS_MAX_PRIMARY": os.environ.get("DAILY00_THREADS_PRIMARY", "400"),
                     "THREADS_MAX_SECONDARY": os.environ.get("DAILY00_THREADS_SECONDARY", "150"),
                 }
+                daily_max = int(os.environ.get("DAILY00_MAX_SCRAPE_SEC", "9600"))
                 _run_scrapers_parallel(
                     [
-                        ("run_youtube_only.py", [], daily_env, 1800),
-                        ("run_instagram_only.py", ["--rescan"], daily_env, 3600),
-                        ("run_threads_only.py", [], daily_env, 3000),
-                        ("run_tiktok_only.py", [], daily_env, 3000),
+                        ("run_youtube_only.py", [], daily_env, min(3600, daily_max)),
+                        ("run_instagram_only.py", ["--rescan"], daily_env, daily_max),
+                        ("run_threads_only.py", [], daily_env, min(7200, daily_max)),
+                        ("run_tiktok_only.py", [], daily_env, daily_max),
                     ],
                     stagger_sec=6.0,
                 )

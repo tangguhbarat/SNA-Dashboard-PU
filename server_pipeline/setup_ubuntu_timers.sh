@@ -46,11 +46,7 @@ echo "[2/5] Menginstal paket Python scraper & Playwright Chromium di .venv..."
 "$APP_DIR/.venv/bin/playwright" install chromium
 sudo "$APP_DIR/.venv/bin/playwright" install-deps chromium || true
 
-echo "[3/5] Menginisialisasi SQLite Master Warehouse & cabang data-live..."
-cd "$APP_DIR"
-"$VENV_PY" -m server_pipeline.orchestrator --mode init
-
-echo "[4/5] Mendaftarkan Systemd Services & Timers..."
+echo "[3/5] Mendaftarkan Systemd Services & Timers..."
 
 # --- A. Siklus 30 Menit (News, X, Facebook) ---
 sudo tee /etc/systemd/system/kemenpu-fast30.service > /dev/null << EOF
@@ -160,9 +156,13 @@ Persistent=true
 WantedBy=timers.target
 EOF
 
-echo "[5/5] Mengaktifkan seluruh jadwal otomatis..."
+echo "[4/5] Mengaktifkan seluruh jadwal otomatis..."
 sudo systemctl daemon-reload
 sudo systemctl enable --now kemenpu-fast30.timer kemenpu-daily00.timer kemenpu-retrain.timer
+
+echo "[5/5] Menginisialisasi SQLite Master Warehouse & cabang data-live..."
+cd "$APP_DIR"
+"$VENV_PY" -m server_pipeline.orchestrator --mode init
 
 echo "=================================================================="
 echo "SUKSES! Jadwal Otomatis Server KemenPU Aktif:"

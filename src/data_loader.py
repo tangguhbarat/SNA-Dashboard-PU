@@ -139,7 +139,7 @@ def extract_emojis(text):
     import emoji
     return [c for c in text if c in emoji.EMOJI_DATA]
 
-CORPUS_CACHE_VERSION = "2026-12-03-live-feed-v4"
+CORPUS_CACHE_VERSION = "2026-12-04-live-feed-v5"
 LIVE_GITHUB_REPO = os.environ.get("GITHUB_REPO", "tangguhbarat/SNA-Dashboard-PU").strip()
 LIVE_RAW_BASE = f"https://raw.githubusercontent.com/{LIVE_GITHUB_REPO}/data-live/data"
 
@@ -218,9 +218,13 @@ def _load_main_data_cached(file_mtime: float, cache_version: str = CORPUS_CACHE_
     df.drop(columns=[c for c in unused_cols if c in df.columns], inplace=True, errors='ignore')
 
     # Standardize textual columns & share string memory between raw_content and cleaned_content
-    for col in ['cleaned_content', 'handle', 'url']:
+    for col in ['cleaned_content', 'handle', 'url', 'location']:
         if col in df.columns:
             df[col] = df[col].fillna('').astype(str)
+    if 'location' in df.columns:
+        df['location'] = df['location'].replace({'nan': '', 'None': '', 'none': '', 'NaN': ''})
+    else:
+        df['location'] = ''
 
     if 'cleaned_content' in df.columns:
         if 'raw_content' not in df.columns:
@@ -309,6 +313,16 @@ def _load_main_data_cached(file_mtime: float, cache_version: str = CORPUS_CACHE_
                 ]
         except Exception:
             pass
+
+    # Enrich detected_region from native location tag when caption did not mention a region
+    if 'location' in df.columns and 'detected_region' in df.columns:
+        _has_loc = (df['location'].str.len() > 1) & (df['detected_region'].astype(str) == 'Nasional / Terpusat')
+        if _has_loc.any():
+            try:
+                from src.tab_sentiment_drilldown import extract_affected_region
+                df.loc[_has_loc, 'detected_region'] = df.loc[_has_loc, 'location'].map(extract_affected_region)
+            except Exception:
+                pass
 
     # Downcast categorical columns to category to save ~200MB RAM on Streamlit Community Cloud
     cat_cols = ['platform', 'topic', 'sentiment_name', 'emotion', 'predicted_sentiment', 'emotion_sentiment']

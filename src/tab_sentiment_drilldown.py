@@ -617,7 +617,8 @@ def render_tab_sentiment_drilldown(df_filtered, selected_topic='Semua Topik', to
             df_display.get('cleaned_content', pd.Series('', index=df_display.index)).fillna('').astype(str) + " "
             + df_display.get('raw_content', pd.Series('', index=df_display.index)).fillna('').astype(str) + " "
             + df_display['_resolved_author'].astype(str) + " "
-            + df_display['detected_region'].astype(str)
+            + df_display['detected_region'].astype(str) + " "
+            + df_display.get('location', pd.Series('', index=df_display.index)).fillna('').astype(str)
         )
         df_display = df_display[blob.str.contains(q_clean, case=False, na=False, regex=False)]
 
@@ -661,6 +662,16 @@ def render_tab_sentiment_drilldown(df_filtered, selected_topic='Semua Topik', to
         shares_val = fmt_val(max(row.get('shares', 0), row.get('reposts', 0)))
         date_val = html.escape(str(row.get('date_str', '-')))
         reg_val = str(row.get('detected_region', 'Nasional / Terpusat'))
+        loc_val = str(row.get('location', '') or '').strip()
+        if loc_val.lower() in ('nan', 'none', 'null'):
+            loc_val = ''
+        if loc_val:
+            if reg_val and reg_val != 'Nasional / Terpusat' and loc_val.lower() not in reg_val.lower() and reg_val.lower() not in loc_val.lower():
+                pin_label = f"{loc_val} • {reg_val}"
+            else:
+                pin_label = loc_val
+        else:
+            pin_label = reg_val
 
         link_html = (
             f'<a href="{html.escape(post_url)}" target="_blank" rel="noopener noreferrer" '
@@ -678,8 +689,8 @@ def render_tab_sentiment_drilldown(df_filtered, selected_topic='Semua Topik', to
             f'<div style="width:35px; height:35px; border-radius:50%; background:#0F172A; color:#FFFFFF; display:flex; align-items:center; justify-content:center; font-size:11.5px; font-weight:800; flex-shrink:0;">{initials}</div>'
             f'<div style="min-width:0; flex:1;">'
             f'<div style="font-size:12px; font-weight:700; color:#0F172A; line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="{html.escape(author_disp)}">{html.escape(author_disp)}</div>'
-            f'<div style="display:flex; align-items:center; gap:4px; font-size:10.5px; color:#64748B; font-weight:500; margin-top:2px; min-width:0;" title="{html.escape(reg_val)}">'
-            f'{pin_svg}<span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{html.escape(reg_val)}</span>'
+            f'<div style="display:flex; align-items:center; gap:4px; font-size:10.5px; color:#64748B; font-weight:500; margin-top:2px; min-width:0;" title="{html.escape(pin_label)}">'
+            f'{pin_svg}<span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{html.escape(pin_label)}</span>'
             f'</div>'
             f'</div>'
             f'</div>'

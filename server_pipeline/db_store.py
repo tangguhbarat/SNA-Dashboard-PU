@@ -379,7 +379,7 @@ def fetch_unlabeled_posts(limit: int = 5000, db_path: str = DB_PATH) -> list:
     conn = get_connection(db_path)
     conn.row_factory = sqlite3.Row
     rows = conn.execute(
-        "SELECT norm_url, platform, topic, author, raw_content, cleaned_content FROM posts WHERE is_labeled = 0 LIMIT ?",
+        "SELECT norm_url, platform, topic, author, location, raw_content, cleaned_content FROM posts WHERE is_labeled = 0 LIMIT ?",
         (limit,),
     ).fetchall()
     conn.close()

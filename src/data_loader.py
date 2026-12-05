@@ -356,7 +356,7 @@ def filter_dataset(df, selected_topic='Semua', selected_platform='Semua', start_
 
     if start_date and end_date:
         start_ts = pd.to_datetime(start_date)
-        end_ts = pd.to_datetime(end_date)
+        end_ts = pd.to_datetime(end_date) + pd.Timedelta(days=1) - pd.Timedelta(microseconds=1)
         m = (df['date'] >= start_ts) & (df['date'] <= end_ts)
         mask = m if mask is None else (mask & m)
 

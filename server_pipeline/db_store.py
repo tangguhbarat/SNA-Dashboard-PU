@@ -235,6 +235,73 @@ PLATFORM_CSV_MAP = {
     "TikTok": "scraped_TikTok_Only.csv",
 }
 
+_PU_FOREIGN_SCRIPT_RE = re.compile(
+    r"[\u0E00-\u0E7F\u0400-\u04FF\uAC00-\uD7AF\u3040-\u30FF\u4E00-\u9FFF]"
+)
+_PU_NEWS_INDEX_RE = re.compile(
+    r"^(?:nan|none|null)\s*\|\s*(?:kumpulan\s+topik|berita\s+terbaru|berita\s+terkini)|"
+    r"^berita\s+(?:terkini\s+harian|terbaru\s+hari\s+ini)\b.*(?:\(\d+\)|\bterbaru\s+hari\s+ini\b)",
+    re.I,
+)
+_PU_FALLBACK_DINAS_RE = re.compile(
+    r"\b(?:dinas[\s-]+pu(?:pr)?|dpupr|dputr|kadis[\s-]+pu(?:pr)?|dinas[\s-]+pekerjaan[\s-]+umum)\b",
+    re.I,
+)
+_PU_FALLBACK_VERT_RE = re.compile(
+    r"\b(?:kemen[\s-]*pu|kementerian|menteri|dody|hanggodo|balai|bbws|bws|bbpjn|bpjn|bp2jk|bppw|ditjen|cipta\s+karya|bina\s+marga|sda\b|apbn|inpres\s+jalan\s+daerah|ijd|insan[\s-]+pu|hari[\s-]+(?:bakti|bhakti)[\s-]+pu(?:pr)?)\b",
+    re.I,
+)
+_PU_FALLBACK_MENPU_RE = re.compile(
+    r"\b(?:ment(?:eri|ri)[\s-]+(?:pekerjaan[\s-]+umum|pu\w*)|menpu|wamen[\s-]+pu|dod+y[\s-]+hanggodo|diana[\s-]+kusumastuti)\b",
+    re.I,
+)
+_PU_FALLBACK_KEMENPU_RE = re.compile(
+    r"\b(?:kemen[\s-]*pu(?:pr)?\w*|kement(?:eri|ri)an[\s-]+(?:pekerjaan[\s-]+umum|pu(?:pr)?)|pu[\s-]+ri|pupr|ditjen[\s-]+(?:bina[\s-]+marga|sumber[\s-]+daya[\s-]+air|cipta[\s-]+karya)|bbws|bws|bbpjn|bpjn|insan[\s-]+pu|hari[\s-]+(?:bakti|bhakti)[\s-]+pu(?:pr)?)\b|pu\.go\.id",
+    re.I,
+)
+
+
+def _get_pu_detect_topic():
+    colab_dir = os.path.join(ROOT_DIR, "colab_cells")
+    if os.path.isdir(colab_dir):
+        import sys
+        if colab_dir not in sys.path:
+            sys.path.insert(0, colab_dir)
+        try:
+            from cell_02_config import detect_topic as _dt
+            return _dt
+        except Exception:
+            pass
+    return None
+
+
+def evaluate_pu_relevance(text: str, detect_topic_fn=None) -> tuple[bool, str | None, str]:
+    """Menilai apakah konten benar-benar relevan dengan Kementerian PU / Menteri PU."""
+    c = re.sub(r"\s+", " ", str(text or "")).strip()
+    if len(c) < 8:
+        return False, None, "TEKS_TERLALU_PENDEK"
+    if _PU_NEWS_INDEX_RE.search(c):
+        return False, None, "HALAMAN_INDEKS_BERITA"
+    if len(_PU_FOREIGN_SCRIPT_RE.findall(c)) >= 4 and not _PU_FALLBACK_VERT_RE.search(c):
+        return False, None, "AKSARA_ASING_NON_PU"
+
+    if detect_topic_fn is None:
+        detect_topic_fn = _get_pu_detect_topic()
+
+    if detect_topic_fn is not None:
+        t = detect_topic_fn(c)
+        if t in ("Kementerian_PU", "Menteri_PU"):
+            return True, t, "RELEVAN"
+        return False, None, "DI_LUAR_KONTEKS_PU"
+
+    if _PU_FALLBACK_DINAS_RE.search(c) and not _PU_FALLBACK_VERT_RE.search(c):
+        return False, None, "DINAS_PEMDA_NON_KEMENPU"
+    if _PU_FALLBACK_MENPU_RE.search(c):
+        return True, "Menteri_PU", "RELEVAN"
+    if _PU_FALLBACK_KEMENPU_RE.search(c):
+        return True, "Kementerian_PU", "RELEVAN"
+    return False, None, "DI_LUAR_KONTEKS_PU"
+
 
 def ingest_scraped_csvs(platforms=None, scrape_dir: str = SCRAPE_DIR, db_path: str = DB_PATH) -> dict:
     """
@@ -262,7 +329,7 @@ def ingest_scraped_csvs(platforms=None, scrape_dir: str = SCRAPE_DIR, db_path: s
     now_iso = datetime.now(WIB).strftime("%Y-%m-%d %H:%M:%S WIB")
     today_str = datetime.now(WIB).strftime("%Y-%m-%d")
 
-    stats = {"inserted_new": 0, "updated_existing": 0, "by_platform": {}}
+    stats = {"inserted_new": 0, "updated_existing": 0, "rejected_irrelevant": 0, "by_platform": {}}
 
     for plat in target_plats:
         csv_name = PLATFORM_CSV_MAP.get(plat)
@@ -296,15 +363,12 @@ def ingest_scraped_csvs(platforms=None, scrape_dir: str = SCRAPE_DIR, db_path: s
             if len(clean_c) < 8:
                 continue
 
-            # Ensure relevance to KemenPU / Menteri PU
-            topic_val = str(row.get("topic") or "").strip()
-            if detect_topic_fn is not None:
-                detected_t = detect_topic_fn(clean_c)
-                if detected_t is None and topic_val not in ("Kementerian_PU", "Menteri_PU"):
-                    continue
-                topic_val = detected_t or topic_val or "Kementerian_PU"
-            elif topic_val not in ("Kementerian_PU", "Menteri_PU"):
-                topic_val = "Menteri_PU" if re.search(r"\b(?:menteri\s+pu|dody\s+hanggodo|menpu)\b", clean_c, re.I) else "Kementerian_PU"
+            # Strict relevance gate: tolak konten nyasar / berita non-PU sebelum masuk SQLite
+            is_rel, detected_t, _ = evaluate_pu_relevance(clean_c, detect_topic_fn=detect_topic_fn)
+            if not is_rel or detected_t not in ("Kementerian_PU", "Menteri_PU"):
+                stats["rejected_irrelevant"] += 1
+                continue
+            topic_val = detected_t
 
             url_str = str(row.get("url") or "").strip()
             auth = str(row.get("author") or row.get("source") or row.get("handle") or "Anonim").strip()
@@ -529,3 +593,61 @@ def export_active_parquet(
     df.to_parquet(tmp_parquet, index=False)
     os.replace(tmp_parquet, parquet_path)
     return df
+
+
+def prune_irrelevant_posts(
+    db_path: str = DB_PATH,
+    parquet_path: str = PARQUET_PATH,
+    dry_run: bool = True,
+) -> dict:
+    """Mengaudit dan (jika dry_run=False) memindahkan baris tidak relevan ke karantina lalu menghapus dari DB."""
+    detect_topic_fn = _get_pu_detect_topic()
+    conn = get_connection(db_path)
+    df = pd.read_sql_query("SELECT * FROM posts", conn)
+    if df.empty:
+        conn.close()
+        return {"total": 0, "kept": 0, "removed": 0, "by_reason": {}, "by_platform": {}, "quarantine_path": None, "samples": []}
+
+    bad_urls = []
+    reason_counts = {}
+    plat_counts = {}
+    samples = []
+    for row in df.to_dict("records"):
+        txt = str(row.get("raw_content") or row.get("cleaned_content") or "").strip()
+        ok, _, reason = evaluate_pu_relevance(txt, detect_topic_fn=detect_topic_fn)
+        if not ok:
+            bad_urls.append(row["norm_url"])
+            reason_counts[reason] = reason_counts.get(reason, 0) + 1
+            pl = str(row.get("platform") or "Unknown")
+            plat_counts[pl] = plat_counts.get(pl, 0) + 1
+            if len(samples) < 10:
+                samples.append((pl, str(row.get("date_str") or ""), reason, txt[:130]))
+
+    q_path = None
+    if not dry_run and bad_urls:
+        bad_set = set(bad_urls)
+        df_bad = df[df["norm_url"].isin(bad_set)].copy()
+        ts = datetime.now(WIB).strftime("%Y%m%d_%H%M%S")
+        q_path = os.path.join(DATA_DIR, f"quarantined_irrelevant_{ts}.parquet")
+        df_bad.to_parquet(q_path, index=False)
+
+        cur = conn.cursor()
+        for i in range(0, len(bad_urls), 500):
+            chunk = bad_urls[i:i + 500]
+            ph = ",".join("?" for _ in chunk)
+            cur.execute(f"DELETE FROM posts WHERE norm_url IN ({ph})", chunk)
+        conn.commit()
+        conn.close()
+        export_active_parquet(parquet_path=parquet_path, db_path=db_path)
+    else:
+        conn.close()
+
+    return {
+        "total": len(df),
+        "kept": len(df) - len(bad_urls),
+        "removed": len(bad_urls),
+        "by_reason": reason_counts,
+        "by_platform": plat_counts,
+        "quarantine_path": q_path,
+        "samples": samples,
+    }

@@ -367,7 +367,8 @@ _SAFE_NON_HOSTILE_WORDS_PAT = re.compile(
     r'(?:'
     r'(?:tidak|tak|tiada|bukan|jangan|agar\s+tidak|supaya\s+tidak)\s+(?:akan\s+|menjadi\s+|hal\s+yang\s+|terbuang\s+|mengalir\s+)?\bsia[-\s]?sia\b|'
     r'(?:biar|agar|supaya)\s+(?:tidak|tak|gak|nggak)\s+salah\s+sasaran\b|'
-    r'\bkorban\s+(?:bencana|banjir|longsor|gempa|kebakaran|erupsi|musibah)\b|'
+    r'\bkorban\s+(?:bencana|banjir|longsor|gempa|kebakaran|erupsi|musibah|tenggelam\w*|kecelakaan)\b|'
+    r'\bmencuri\s+(?:perhatian|hati|atensi|sorotan|panggung)\b|'
     r'\bdemonstrasi\s+(?:teknologi|alat|mesin)\b|#demo\b'
     r')'
 )
@@ -380,7 +381,7 @@ _MASK_INTEGRITY_TRIGGERS = (
     'korup', 'suap', 'gratif', 'pungli', 'seleweng', 'salahguna', 'salah guna',
     'manipul', 'simpang', 'boros', 'kode perilaku', 'pencurian air'
 )
-_MASK_NONHOSTILE_TRIGGERS = ('sia-sia', 'sia sia', 'korban', 'demo', 'salah sasaran')
+_MASK_NONHOSTILE_TRIGGERS = ('sia-sia', 'sia sia', 'korban', 'demo', 'salah sasaran', 'mencuri')
 _MASK_INFRA_TRIGGERS = ('rusak', 'berlubang', 'bolong', 'ambles', 'amblas', 'putus', 'jebol', 'bocor')
 
 
@@ -514,7 +515,10 @@ _INFRA_RESOLUTION_RE = re.compile(
     r'\bsinergi\s+kuat\b[^.!?\n]{0,60}\b(?:kemen[\s-]*pu|pekerjaan\s+umum|bbws|bpjn|waduk|bendungan|irigasi)\b|'
     r'\b(?:alhamdulillah|terima\s*kasih|terimaksih)\b.{0,140}\b(?:di\s*aspal\s+mulus|jalan\s+mulus|kehebatan)\b|'
     r'\bperluas\s+jalan,\s*lancarkan\s+mobilitas\b|'
-    r'\bfungsional\s+\d+\s+ruas\s+jalan\s+tol\s+tanpa\s+tarif\b'
+    r'\bfungsional\s+\d+\s+ruas\s+jalan\s+tol\s+tanpa\s+tarif\b|'
+    r'\b(?:ruspin|rumah\s+unggul\s+sistem\s+panel\s+instan)\b.{0,160}\b(?:tahan\s+gempa|ramah\s+lingkungan|lebih\s+cepat|lebih\s+kuat|standar\s+sni)\b|'
+    r'\bsemula\s+(?:rapuh|rusak|kumuh|tak\s+layak)[^.!?\n]{0,70}\bkini\s+(?:dibangun\s+)?lebih\s+(?:kuat|kokoh|layak|nyaman|aman|baik)\b|'
+    r'\b(?:membangun|pembangunan)\s+rumah\s+baru\b.{0,260}\b(?:tahan\s+gempa|ruspin|nyaman\s+untuk\s+dijadikan\s+tempat\s+tinggal)\b'
 )
 _STALLED_BLOCKER_RE = re.compile(
     r'\b(?:namun|tapi|sayangnya|padahal|faktanya|nyatanya)\s+[^.!?\n]{0,60}\b(?:masih\s+tertahan|belum\s+jelas|mangkrak|batal|rusak\s+lagi|belum\s+terealisasi|kecewa|dikritik|menuai\s+kritik)\b|'
@@ -602,7 +606,9 @@ _REAL_CRITICISM_BACKLASH_RE = re.compile(
 
 # Sinyal penyelamat false-negative dari model IndoBERT yang terbias leksikon berita bencana/proyek
 _FN_POSITIVE_RESCUE_RE = re.compile(
+    r'#terimakasih\w*|'
     r'\b(?:pelayanan\s+prima|salut|apresiasi|terima\s+kasih|terimakasih|alhamdulillah|kehebatan|'
+    r'panglima\s+infrastruktur|mencuri\s+perhatian|tahan\s+gempa|kini\s+dibangun\s+lebih\s+kuat|nyaman\s+untuk\s+dijadikan\s+tempat\s+tinggal|'
     r'kinerja\s+luar\s+biasa|respons\s+luar\s+biasa|respons\s+cepat|respon\s+cepat|gerak\s+cepat|gercep|'
     r'langkah\s+cerdas|langkah\s+nyata|langkah\s+konkret|bukti\s+nyata|kerja\s+nyata|kerja\s+keras|'
     r'solusi\s+jangka\s+panjang|kategori\s+baik|aspal\s+mulus|jalan\s+mulus|wajah\s+baru|lebih\s+lapang|'

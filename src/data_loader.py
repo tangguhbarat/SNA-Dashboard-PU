@@ -139,7 +139,7 @@ def extract_emojis(text):
     import emoji
     return [c for c in text if c in emoji.EMOJI_DATA]
 
-CORPUS_CACHE_VERSION = "2026-12-07-strict-pu-clean-v8"
+CORPUS_CACHE_VERSION = "2026-12-07-strict-pu-clean-v9"
 LIVE_GITHUB_REPO = os.environ.get("GITHUB_REPO", "tangguhbarat/SNA-Dashboard-PU").strip()
 LIVE_RAW_BASE = f"https://raw.githubusercontent.com/{LIVE_GITHUB_REPO}/data-live/data"
 
@@ -321,6 +321,40 @@ def _load_main_data_cached(file_mtime: float, cache_version: str = CORPUS_CACHE_
         df['date_str'] = df['date'].dt.strftime('%Y-%m-%d')
     if 'year_month' not in df.columns:
         df['year_month'] = df['date'].dt.to_period('M').astype(str)
+
+    # Re-apply latest domain sentiment guardrail on historical Negatif rows (<0.1s) so false-negatives (e.g. Ruspin/RTLH, Panglima Infrastruktur, mencuri perhatian) are auto-healed
+    if 'sentiment_name' in df.columns and 'cleaned_content' in df.columns:
+        _neg_mask = (df['sentiment_name'] == 'Negatif')
+        if _neg_mask.any():
+            try:
+                from src.sentiment_corrector import correct_sentiment, align_emotion_valence_9class
+                _neg_idx = df.index[_neg_mask]
+                _txts = df.loc[_neg_idx, 'cleaned_content'].tolist()
+                _scrs = df.loc[_neg_idx, 'sentiment_score'].tolist() if 'sentiment_score' in df.columns else [-0.8] * len(_neg_idx)
+                _emos = df.loc[_neg_idx, 'emotion'].astype(str).tolist() if 'emotion' in df.columns else ['Neutral'] * len(_neg_idx)
+                _upd_idx, _upd_s, _upd_l, _upd_sc, _upd_e = [], [], [], [], []
+                for _i, _t, _sc, _em in zip(_neg_idx, _txts, _scrs, _emos):
+                    _ns, _nl, _nsc, _ = correct_sentiment(str(_t), 'Negatif', float(_sc or -0.8))
+                    if _ns != 'Negatif':
+                        _upd_idx.append(_i)
+                        _upd_s.append(_ns)
+                        _upd_l.append(int(_nl))
+                        _upd_sc.append(float(_nsc))
+                        _upd_e.append(align_emotion_valence_9class(str(_t), _ns, _em))
+                if _upd_idx:
+                    df.loc[_upd_idx, 'sentiment_name'] = _upd_s
+                    if 'predicted_sentiment' in df.columns:
+                        df.loc[_upd_idx, 'predicted_sentiment'] = _upd_s
+                    if 'sentiment_label' in df.columns:
+                        df.loc[_upd_idx, 'sentiment_label'] = _upd_l
+                    if 'sentiment_score' in df.columns:
+                        df.loc[_upd_idx, 'sentiment_score'] = _upd_sc
+                    if 'emotion' in df.columns:
+                        df.loc[_upd_idx, 'emotion'] = _upd_e
+                    if 'emotion_9' in df.columns:
+                        df.loc[_upd_idx, 'emotion_9'] = _upd_e
+            except Exception:
+                pass
 
     # Fail-safe valence alignment: Negative sentiments must never have Joy/Trust/Anticipation
     if 'emotion' in df.columns and 'sentiment_name' in df.columns:

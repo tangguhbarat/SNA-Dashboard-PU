@@ -261,6 +261,14 @@ _PU_FALLBACK_KEMENPU_RE = re.compile(
 )
 
 
+def _get_pu_relevance_fn():
+    try:
+        from tools.relevance_filter import classify_pu_relevance as _clf
+        return _clf
+    except Exception:
+        return None
+
+
 def _get_pu_detect_topic():
     colab_dir = os.path.join(ROOT_DIR, "colab_cells")
     if os.path.isdir(colab_dir):
@@ -275,8 +283,19 @@ def _get_pu_detect_topic():
     return None
 
 
-def evaluate_pu_relevance(text: str, detect_topic_fn=None) -> tuple[bool, str | None, str]:
-    """Menilai apakah konten benar-benar relevan dengan Kementerian PU / Menteri PU."""
+def evaluate_pu_relevance(
+    text: str,
+    author: str = "",
+    handle: str = "",
+    detect_topic_fn=None,
+    rel_fn=None,
+) -> tuple[bool, str | None, str]:
+    """Menilai apakah konten benar-benar relevan dengan Kementerian PU / Menteri PU (prioritas modul Git-tracked)."""
+    if rel_fn is None:
+        rel_fn = _get_pu_relevance_fn()
+    if rel_fn is not None:
+        return rel_fn(text, author=author, handle=handle)
+
     c = re.sub(r"\s+", " ", str(text or "")).strip()
     if len(c) < 8:
         return False, None, "TEKS_TERLALU_PENDEK"
@@ -323,6 +342,7 @@ def ingest_scraped_csvs(platforms=None, scrape_dir: str = SCRAPE_DIR, db_path: s
         except Exception:
             pass
 
+    rel_fn = _get_pu_relevance_fn()
     target_plats = platforms or list(PLATFORM_CSV_MAP.keys())
     conn = get_connection(db_path)
     cur = conn.cursor()
@@ -363,13 +383,6 @@ def ingest_scraped_csvs(platforms=None, scrape_dir: str = SCRAPE_DIR, db_path: s
             if len(clean_c) < 8:
                 continue
 
-            # Strict relevance gate: tolak konten nyasar / berita non-PU sebelum masuk SQLite
-            is_rel, detected_t, _ = evaluate_pu_relevance(clean_c, detect_topic_fn=detect_topic_fn)
-            if not is_rel or detected_t not in ("Kementerian_PU", "Menteri_PU"):
-                stats["rejected_irrelevant"] += 1
-                continue
-            topic_val = detected_t
-
             url_str = str(row.get("url") or "").strip()
             auth = str(row.get("author") or row.get("source") or row.get("handle") or "Anonim").strip()
             if not auth or auth.lower() in ("nan", "none"):
@@ -377,6 +390,15 @@ def ingest_scraped_csvs(platforms=None, scrape_dir: str = SCRAPE_DIR, db_path: s
             handle = str(row.get("handle") or "").strip()
             if handle.lower() in ("nan", "none"):
                 handle = ""
+
+            # Strict relevance gate: tolak konten nyasar / berita kementerian lain / pemda murni sebelum masuk SQLite
+            is_rel, detected_t, _ = evaluate_pu_relevance(
+                clean_c, author=auth, handle=handle, detect_topic_fn=detect_topic_fn, rel_fn=rel_fn
+            )
+            if not is_rel or detected_t not in ("Kementerian_PU", "Menteri_PU"):
+                stats["rejected_irrelevant"] += 1
+                continue
+            topic_val = detected_t
 
             norm_u = normalize_url_key(url_str, clean_c, auth, plat)
 
@@ -590,7 +612,10 @@ def export_active_parquet(
     df = df[PARQUET_COLUMNS]
 
     tmp_parquet = parquet_path + ".tmp"
-    df.to_parquet(tmp_parquet, index=False)
+    try:
+        df.to_parquet(tmp_parquet, index=False, compression="zstd", compression_level=9)
+    except Exception:
+        df.to_parquet(tmp_parquet, index=False)
     os.replace(tmp_parquet, parquet_path)
     return df
 
@@ -601,20 +626,26 @@ def prune_irrelevant_posts(
     dry_run: bool = True,
 ) -> dict:
     """Mengaudit dan (jika dry_run=False) memindahkan baris tidak relevan ke karantina lalu menghapus dari DB."""
+    rel_fn = _get_pu_relevance_fn()
     detect_topic_fn = _get_pu_detect_topic()
     conn = get_connection(db_path)
     df = pd.read_sql_query("SELECT * FROM posts", conn)
     if df.empty:
         conn.close()
-        return {"total": 0, "kept": 0, "removed": 0, "by_reason": {}, "by_platform": {}, "quarantine_path": None, "samples": []}
+        return {"total": 0, "kept": 0, "removed": 0, "reconciled": 0, "by_reason": {}, "by_platform": {}, "quarantine_path": None, "samples": []}
 
     bad_urls = []
+    reconcile_updates = []
     reason_counts = {}
     plat_counts = {}
     samples = []
     for row in df.to_dict("records"):
         txt = str(row.get("raw_content") or row.get("cleaned_content") or "").strip()
-        ok, _, reason = evaluate_pu_relevance(txt, detect_topic_fn=detect_topic_fn)
+        auth = str(row.get("author") or "")
+        hdl = str(row.get("handle") or "")
+        ok, resolved_t, reason = evaluate_pu_relevance(
+            txt, author=auth, handle=hdl, detect_topic_fn=detect_topic_fn, rel_fn=rel_fn
+        )
         if not ok:
             bad_urls.append(row["norm_url"])
             reason_counts[reason] = reason_counts.get(reason, 0) + 1
@@ -622,23 +653,32 @@ def prune_irrelevant_posts(
             plat_counts[pl] = plat_counts.get(pl, 0) + 1
             if len(samples) < 10:
                 samples.append((pl, str(row.get("date_str") or ""), reason, txt[:130]))
+        elif resolved_t and resolved_t != row.get("topic"):
+            reconcile_updates.append((resolved_t, row["norm_url"]))
 
     q_path = None
-    if not dry_run and bad_urls:
-        bad_set = set(bad_urls)
-        df_bad = df[df["norm_url"].isin(bad_set)].copy()
-        ts = datetime.now(WIB).strftime("%Y%m%d_%H%M%S")
-        q_path = os.path.join(DATA_DIR, f"quarantined_irrelevant_{ts}.parquet")
-        df_bad.to_parquet(q_path, index=False)
-
+    if not dry_run:
         cur = conn.cursor()
-        for i in range(0, len(bad_urls), 500):
-            chunk = bad_urls[i:i + 500]
-            ph = ",".join("?" for _ in chunk)
-            cur.execute(f"DELETE FROM posts WHERE norm_url IN ({ph})", chunk)
+        if reconcile_updates:
+            cur.executemany("UPDATE posts SET topic = ? WHERE norm_url = ?", reconcile_updates)
+        if bad_urls:
+            bad_set = set(bad_urls)
+            df_bad = df[df["norm_url"].isin(bad_set)].copy()
+            ts = datetime.now(WIB).strftime("%Y%m%d_%H%M%S")
+            q_path = os.path.join(DATA_DIR, f"quarantined_irrelevant_{ts}.parquet")
+            try:
+                df_bad.to_parquet(q_path, index=False, compression="zstd", compression_level=9)
+            except Exception:
+                df_bad.to_parquet(q_path, index=False)
+
+            for i in range(0, len(bad_urls), 500):
+                chunk = bad_urls[i:i + 500]
+                ph = ",".join("?" for _ in chunk)
+                cur.execute(f"DELETE FROM posts WHERE norm_url IN ({ph})", chunk)
         conn.commit()
         conn.close()
-        export_active_parquet(parquet_path=parquet_path, db_path=db_path)
+        if bad_urls or reconcile_updates:
+            export_active_parquet(parquet_path=parquet_path, db_path=db_path)
     else:
         conn.close()
 
@@ -646,6 +686,7 @@ def prune_irrelevant_posts(
         "total": len(df),
         "kept": len(df) - len(bad_urls),
         "removed": len(bad_urls),
+        "reconciled": len(reconcile_updates),
         "by_reason": reason_counts,
         "by_platform": plat_counts,
         "quarantine_path": q_path,

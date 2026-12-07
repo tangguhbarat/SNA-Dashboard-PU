@@ -95,11 +95,16 @@ def _audit_or_clean_parquet(parquet_path: str, apply_changes: bool = False) -> d
                 if len(samples) < 10:
                     samples.append((pl, str(row.get("date_str") or ""), f"{tp}:{reason}", txt[:130]))
     else:
+        rel_fn = db_store._get_pu_relevance_fn()
         det_fn = db_store._get_pu_detect_topic()
         for row in df.to_dict("records"):
             txt = str(row.get("raw_content") or row.get("cleaned_content") or "").strip()
             pl = str(row.get("platform") or "Unknown")
-            ok, _, reason = db_store.evaluate_pu_relevance(txt, detect_topic_fn=det_fn)
+            auth = str(row.get("author") or "")
+            hdl = str(row.get("handle") or "")
+            ok, _, reason = db_store.evaluate_pu_relevance(
+                txt, author=auth, handle=hdl, detect_topic_fn=det_fn, rel_fn=rel_fn
+            )
             keep_mask.append(ok)
             if not ok:
                 reason_counts[reason] = reason_counts.get(reason, 0) + 1

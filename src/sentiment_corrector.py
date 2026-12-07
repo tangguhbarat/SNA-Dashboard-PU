@@ -8,6 +8,7 @@ Diterapkan SETELAH inferensi IndoBERT, mengoreksi label yang jelas salah.
 """
 
 import re
+import unicodedata
 
 # ============================================================
 # 1. KAMUS INDIKATOR NEGATIF KUAT
@@ -193,6 +194,7 @@ SARCASM_PATTERNS = [
     r'\b(?:memboyong|membawa|menyertakan)\s+(?:anak|istri|keluarga)\b[^.!?\n]{0,70}\b(?:amerika|luar\s+negeri|surat\s+dinas|perjalanan\s+dinas|delegasi|piala\s+dunia)\b',
     r'\b(?:menteri|pejabat|dody|anak(?:nya)?\s+menteri)\b.{0,95}\b(?:piala\s+dunia|world\s+cup)\b',
     r'\bmutasi\s+asn\s+ke\s+3t\b',
+    r'\bgila\s+ya\b[^.!?\n]{0,50}\bdimutasi\b|\bdimutasi\?\s*hebat\b',
     r'\b(?:jabat\s+tangan|mengulurkan\s+tangan)[^.!?\n]{0,50}\b(?:tidak\s+digubris|tak\s+digubris|diabaikan|dicuekin)\b',
     r'\bbetapa\s+merasa\s+hebat\s+dirinya\b',
     r'\bmau\s+(?:inspeksi|kerja|bantu|tinjau)\s+apa\s+mau\s+(?:konten|pencitraan|foto)\b',
@@ -601,6 +603,7 @@ _REAL_CRITICISM_BACKLASH_RE = re.compile(
     r'aksi\s+protes|unjuk\s+rasa|digeruduk|korban\s+jiwa|menelan\s+korban|tewas|dirumahkan|pemutusan\s+hubungan|'
     r'tidak\s+efisien|tidak\s+lolos\s+verifikasi|borok\s+internal|standar\s+ganda|sekarang\s+salah|memalukan|kekecewaan|kecewa\s+berat|'
     r'kelalaian|ketiadaan\s+pemeliharaan|bikin\s+publik\s+geleng\s+kepala|arogansi\s+kekuasaan|'
+    r'kondisi\s+memprihatinkan|memprihatinkan|jangan\s+pelit|dimutasi\?|'
     r'warisan\s+panjang\s+persoalan|catatan\s+auditor|dibakar\s+massa|kerusakan\s+akibat\s+demo|menuai\s+sorotan\s+tajam)\b'
 )
 
@@ -687,10 +690,11 @@ def correct_sentiment(text, current_sentiment, current_score=0.0):
     if not text or not isinstance(text, str) or len(text.strip()) < 3:
         return current_sentiment, _sent_to_label(current_sentiment), current_score, ''
     
-    text_lower = text.lower().strip()
+    norm_text = unicodedata.normalize('NFKC', text)
+    text_lower = norm_text.lower().strip()
     if '²' in text_lower or '2' in text_lower:
         text_lower = re.sub(r'([a-zA-Z]+)[²2]', r'\1-\1', text_lower)
-    raw_text = text.strip()
+    raw_text = norm_text.strip()
     masked_lower = _mask_safe_contexts(text_lower)
     has_prof = _has_profanity(masked_lower)
     

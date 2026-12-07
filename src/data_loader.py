@@ -139,7 +139,7 @@ def extract_emojis(text):
     import emoji
     return [c for c in text if c in emoji.EMOJI_DATA]
 
-CORPUS_CACHE_VERSION = "2026-12-07-strict-pu-clean-v9"
+CORPUS_CACHE_VERSION = "2026-12-07-strict-pu-clean-v10"
 LIVE_GITHUB_REPO = os.environ.get("GITHUB_REPO", "tangguhbarat/SNA-Dashboard-PU").strip()
 LIVE_RAW_BASE = f"https://raw.githubusercontent.com/{LIVE_GITHUB_REPO}/data-live/data"
 

@@ -605,6 +605,27 @@ def export_active_parquet(
     if df.empty:
         return df
 
+    # Guardrail otomatis di setiap ekspor Parquet (termasuk fast30 tiap 30 menit):
+    # Saring seluruh 7 platform dari konten non-PU & sanitasi outlier artefak ID post
+    try:
+        from tools.relevance_filter import filter_pu_dataframe
+        df = filter_pu_dataframe(df)
+        if df.empty:
+            return df
+    except Exception:
+        pass
+
+    for col in ("likes", "comments", "shares", "reposts", "views"):
+        if col in df.columns:
+            df[col] = pd.to_numeric(df[col], errors="coerce").fillna(0).clip(lower=0, upper=500_000).astype("int32")
+    bad_comm = (df["likes"] < 1000) & (df["comments"] >= 50_000)
+    bad_sh = (df["likes"] < 1000) & (df["shares"] >= 50_000)
+    if bad_comm.any() or bad_sh.any():
+        df.loc[bad_comm, "comments"] = 0
+        df.loc[bad_sh, "shares"] = 0
+        df["total_engagement"] = (df["likes"] + df["comments"] + df["shares"] + df["reposts"]).astype("int32")
+        df["reach"] = (df["views"] + df["likes"] * 3 + df["comments"] * 5 + df["shares"] * 10 + df["reposts"] * 10).astype("int32")
+
     df["date"] = pd.to_datetime(df["date_str"], errors="coerce")
     for col in PARQUET_COLUMNS:
         if col not in df.columns:

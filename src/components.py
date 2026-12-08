@@ -367,7 +367,8 @@ def extract_top_issues(df, top_n=15):
 
     all_terms = []
     for text in df['cleaned_content'].dropna():
-        words = re.findall(r'\b[a-zA-Z]{4,}\b', text.lower())
+        cleaned_txt = re.sub(r'https?://\S+|www\.\S+|[@#][\w\.-]+', ' ', text.lower())
+        words = re.findall(r'\b[a-zA-Z]{4,18}\b', cleaned_txt)
         all_terms.extend([w for w in words if w not in STOPWORDS_ID])
 
     counter = Counter(all_terms).most_common(top_n)
@@ -397,7 +398,8 @@ def plot_crossplatform_diffusion(df, top_n=8):
     # Get top terms
     all_terms = []
     for text in df['cleaned_content'].dropna():
-        words = re.findall(r'\b[a-zA-Z]{4,}\b', text.lower())
+        cleaned_txt = re.sub(r'https?://\S+|www\.\S+|[@#][\w\.-]+', ' ', text.lower())
+        words = re.findall(r'\b[a-zA-Z]{4,18}\b', cleaned_txt)
         all_terms.extend([w for w in words if w not in STOPWORDS_ID])
     top_terms = [t[0] for t in Counter(all_terms).most_common(top_n)]
 
@@ -552,7 +554,8 @@ def get_top_hashtags(df, top_n=20):
 def get_top_terms(df, top_n=20):
     all_terms = []
     for text in df['cleaned_content'].dropna():
-        words = re.findall(r'\b[a-zA-Z]{4,}\b', text.lower())
+        cleaned_txt = re.sub(r'https?://\S+|www\.\S+|[@#][\w\.-]+', ' ', text.lower())
+        words = re.findall(r'\b[a-zA-Z]{4,18}\b', cleaned_txt)
         all_terms.extend([w for w in words if w not in STOPWORDS_ID])
 
     counter = Counter(all_terms).most_common(top_n)

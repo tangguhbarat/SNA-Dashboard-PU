@@ -40,8 +40,9 @@ def render_slide_sna_by_emotions(df, selected_topic='Kementerian_PU', topic_labe
             cnt = _Counter()
             if col_txt:
                 for t in sub[col_txt].dropna().head(1000):
-                    tc = _clean_pu(str(t).lower())
-                    for w in _re.findall(r'[a-z]{4,}', tc):
+                    t_no_tag = _re.sub(r'https?://\S+|www\.\S+|[@#][\w\.-]+', ' ', str(t).lower())
+                    tc = _clean_pu(t_no_tag)
+                    for w in _re.findall(r'[a-z]{4,18}', tc):
                         if w not in _ALL_SW and w not in noise_w:
                             cnt[w] += 1
             kws = ", ".join(f"<strong>{w}</strong>" for w, _ in cnt.most_common(4))

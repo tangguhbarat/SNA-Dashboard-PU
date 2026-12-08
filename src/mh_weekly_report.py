@@ -792,7 +792,8 @@ def _get_frequent_words(df, max_words=25, sentiment_filter=None):
     sample = sub['cleaned_content'].dropna().sample(min(3000, len(sub)), random_state=42)
     tokens = []
     for text in sample:
-        words = re.findall(r'\b[a-zA-Z]{4,}\b', str(text).lower())
+        cleaned_txt = re.sub(r'https?://\S+|www\.\S+|[@#][\w\.-]+', ' ', str(text).lower())
+        words = re.findall(r'\b[a-zA-Z]{4,18}\b', cleaned_txt)
         tokens.extend([w for w in words if w not in ID_STOPWORDS and w not in _EXTRA_NOISE_WORDS])
         
     counts = collections.Counter(tokens).most_common(max_words)
@@ -947,9 +948,9 @@ def _fmt_nmf_term(phrase):
 
 def _tokenize_for_nmf(text):
     """Tokenisasi in-memory khusus ekstraksi fitur topik (tidak mengubah data asli df sedikit pun)."""
-    s = re.sub(r'https?://\S+|@\w+', ' ', str(text).lower())
+    s = re.sub(r'https?://\S+|www\.\S+|[@#][\w\.-]+', ' ', str(text).lower())
     s = re.sub(r'\bhari\s+bakti(?:\s+pu)?\b', ' haribakti ', s)
-    toks = [w for w in re.findall(r'[a-z]+', s) if 3 <= len(w) <= 20 and w not in _NMF_FEATURE_STOPWORDS]
+    toks = [w for w in re.findall(r'[a-z]+', s) if 3 <= len(w) <= 16 and w not in _NMF_FEATURE_STOPWORDS]
     return ' '.join(toks).replace('haribakti', 'hari_bakti')
 
 
@@ -1165,7 +1166,7 @@ def _discover_dynamic_issues(df_sub=None, max_topics=6, include_emergent=True):
     cache_key = None
     try:
         idx_hash = int(pd.util.hash_pandas_object(df_sub.index, index=False).sum())
-        cache_key = (total_len, idx_hash, text_col, n_target)
+        cache_key = ('v2_nohash', total_len, idx_hash, text_col, n_target)
         nmf_cache = st.session_state.get('_nmf_cluster_cache')
         if isinstance(nmf_cache, dict) and cache_key in nmf_cache:
             cached = nmf_cache[cache_key]
@@ -1854,8 +1855,9 @@ def _extract_dynamic_freqs(df_slice, top_n=37, is_negative=False):
     
     words = []
     for t in df_slice[col].dropna().head(3000):
-        t_clean = clean_pu_entities(str(t).lower())
-        tokens = re.findall(r'[a-z]{3,}', t_clean)
+        t_no_tag = re.sub(r'https?://\S+|www\.\S+|[@#][\w\.-]+', ' ', str(t).lower())
+        t_clean = clean_pu_entities(t_no_tag)
+        tokens = re.findall(r'[a-z]{3,18}', t_clean)
         for w in tokens:
             if w not in ALL_STOPWORDS and w not in noise and len(w) > 3:
                 words.append(w.capitalize())

@@ -326,10 +326,10 @@ def render_slide_sna_by_sentiment(df, selected_topic='Kementerian_PU', topic_lab
             noise_w = {'yang', 'dan', 'di', 'ini', 'ke', 'dari', 'untuk', 'pada', 'adalah', 'itu', 'dengan', 'ada', 'akan', 'juga', 'sudah', 'oleh', 'dalam', 'karena', 'saat', 'para', 'agar', 'kita', 'kami', 'saya', 'tidak', 'tahun', 'hari', 'bulan', 'indonesia', 'lebih', 'tentang', 'seperti', 'secara', 'terhadap', 'hingga', 'sebagai', 'dilakukan', 'merupakan', 'terkait', 'kementerian', 'menteri', 'pekerjaan', 'umum', 'kemenpu', 'kementerianpu'}
             cnt = _Counter()
             for t in sub_df[col_txt].dropna().head(1500):
-                t_no_tag = _re.sub(r'https?://\S+|www\.\S+|[@#][\w\.-]+', ' ', str(t).lower())
-                tc = _clean_pu(t_no_tag)
-                for w in _re.findall(r'[a-z]{4,18}', tc):
-                    if w not in _ALL_SW and w not in noise_w:
+                t_no_url = _re.sub(r'https?://\S+|www\.\S+|@[\w\.-]+', ' ', str(t).lower())
+                tc = _clean_pu(t_no_url)
+                for w in _re.findall(r'#[a-z0-9_]{3,28}|\b[a-z]{4,18}\b', tc):
+                    if w.lstrip('#') not in _ALL_SW and w.lstrip('#') not in noise_w:
                         cnt[w] += 1
             return [w for w, _ in cnt.most_common(n)]
 

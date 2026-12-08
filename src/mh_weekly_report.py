@@ -793,13 +793,14 @@ def _get_frequent_words(df, max_words=25, sentiment_filter=None):
     sample = sub['cleaned_content'].dropna().sample(min(3000, len(sub)), random_state=42)
     tokens = []
     for text in sample:
-        cleaned_txt = re.sub(r'https?://\S+|www\.\S+|@[\w\.-]+', ' ', str(text).lower())
-        words = re.findall(r'#[a-z0-9_]{3,28}|\b[a-z]{4,18}\b', cleaned_txt)
+        cleaned_txt = re.sub(r'https?://\S+|www\.\S+', ' ', str(text).lower())
+        words = [m.rstrip('.') for m in re.findall(r'@[a-z0-9_.]{2,30}|#[a-z0-9_]{3,28}|\b[a-z]{4,18}\b', cleaned_txt)]
         tokens.extend([
             w for w in words
-            if w not in _GENERIC_HASH_NOISE
-            and w.lstrip('#') not in ID_STOPWORDS
-            and w.lstrip('#') not in _EXTRA_NOISE_WORDS
+            if len(w.lstrip('#@')) >= 3
+            and w not in _GENERIC_HASH_NOISE
+            and w.lstrip('#@') not in ID_STOPWORDS
+            and w.lstrip('#@') not in _EXTRA_NOISE_WORDS
         ])
         
     counts = collections.Counter(tokens).most_common(max_words)
@@ -947,12 +948,14 @@ _NMF_ACRONYMS = {
 
 
 def _fmt_nmf_term(phrase):
-    """Memformat istilah topik hasil NMF dengan singkatan huruf besar & prefix #hashtag yang rapi."""
+    """Memformat istilah topik hasil NMF dengan singkatan huruf besar serta prefix #hashtag & @mention yang utuh."""
     out = []
     for tok in str(phrase).split():
         if tok.startswith('htag_'):
             out.append('#' + tok[5:])
-        elif tok.startswith('#'):
+        elif tok.startswith('atag_'):
+            out.append('@' + tok[5:].replace('_dot_', '.'))
+        elif tok.startswith(('#', '@')):
             out.append(tok)
         else:
             for w in tok.replace('_', ' ').split():
@@ -964,15 +967,20 @@ _NMF_GENERIC_TAGS = {'fyp', 'fypage', 'foryou', 'foryoupage', 'viral', 'trending
 
 
 def _tokenize_for_nmf(text):
-    """Tokenisasi in-memory khusus ekstraksi fitur topik (tidak mengubah data asli df sedikit pun, hashtag tetap ditampilkan sebagai #hashtag)."""
-    s = re.sub(r'https?://\S+|www\.\S+|@[\w\.-]+', ' ', str(text).lower())
+    """Tokenisasi in-memory khusus ekstraksi fitur topik (tidak mengubah data asli df sedikit pun; #hashtag & @mention tetap utuh)."""
+    s = re.sub(r'https?://\S+|www\.\S+', ' ', str(text).lower())
+    s = re.sub(r'@([a-z0-9_]+(?:\.[a-z0-9_]+)*)', lambda m: f" atag_{m.group(1).replace('.', '_dot_')} ", s)
     s = re.sub(r'#([a-z0-9_]{3,32})\b', lambda m: f" htag_{m.group(1)} ", s)
     s = re.sub(r'\bhari\s+bakti(?:\s+pu)?\b', ' haribakti ', s)
     toks = []
-    for w in re.findall(r'\bhtag_[a-z0-9_]{3,32}\b|[a-z]+', s):
+    for w in re.findall(r'\b(?:htag|atag)_[a-z0-9_]{2,40}\b|[a-z]+', s):
         if w.startswith('htag_'):
             tag_body = w[5:]
             if tag_body not in _NMF_GENERIC_TAGS and tag_body not in _EXTRA_NOISE_WORDS:
+                toks.append(w)
+        elif w.startswith('atag_'):
+            at_body = w[5:].replace('_dot_', '.')
+            if len(at_body) >= 3 and at_body not in _EXTRA_NOISE_WORDS:
                 toks.append(w)
         elif 3 <= len(w) <= 16 and w not in _NMF_FEATURE_STOPWORDS:
             toks.append(w)
@@ -985,10 +993,10 @@ def _pick_nmf_cluster_title(top_terms):
     used_words = set()
     bigrams = [
         t for t in top_terms
-        if (' ' in t and not any(p.startswith('htag_') for p in t.split()))
-        or ('_' in t and not t.startswith('htag_'))
+        if (' ' in t and not any(p.startswith(('htag_', 'atag_')) for p in t.split()))
+        or ('_' in t and not t.startswith(('htag_', 'atag_')))
     ]
-    unigrams = [t for t in top_terms if ' ' not in t and (t.startswith('htag_') or '_' not in t)]
+    unigrams = [t for t in top_terms if ' ' not in t and (t.startswith(('htag_', 'atag_')) or '_' not in t)]
     for bg in bigrams:
         bg_clean = bg.replace('_', ' ')
         ws = set(bg_clean.split())
@@ -998,7 +1006,7 @@ def _pick_nmf_cluster_title(top_terms):
         if len(chosen) >= 2:
             break
     for ug in unigrams:
-        ug_key = ug[5:] if ug.startswith('htag_') else ug
+        ug_key = ug[5:].replace('_dot_', '.') if ug.startswith(('htag_', 'atag_')) else ug
         if ug_key not in used_words and ug not in used_words:
             chosen.append(_fmt_nmf_term(ug))
             used_words.add(ug_key)
@@ -1197,7 +1205,7 @@ def _discover_dynamic_issues(df_sub=None, max_topics=6, include_emergent=True):
     cache_key = None
     try:
         idx_hash = int(pd.util.hash_pandas_object(df_sub.index, index=False).sum())
-        cache_key = ('v3_keephash', total_len, idx_hash, text_col, n_target)
+        cache_key = ('v4_keep_at_hash', total_len, idx_hash, text_col, n_target)
         nmf_cache = st.session_state.get('_nmf_cluster_cache')
         if isinstance(nmf_cache, dict) and cache_key in nmf_cache:
             cached = nmf_cache[cache_key]
@@ -1246,7 +1254,11 @@ def _discover_dynamic_issues(df_sub=None, max_topics=6, include_emergent=True):
                     top_idx = H[ci].argsort()[::-1][:10]
                     top_terms_raw = [str(terms[j]) for j in top_idx]
                     top_terms_clean = [
-                        ' '.join(('#' + p[5:]) if p.startswith('htag_') else p.replace('_', ' ') for p in t.split())
+                        ' '.join(
+                            ('#' + p[5:]) if p.startswith('htag_')
+                            else (('@' + p[5:].replace('_dot_', '.')) if p.startswith('atag_') else p.replace('_', ' '))
+                            for p in t.split()
+                        )
                         for t in top_terms_raw
                     ]
                     full_title, short_title = _pick_nmf_cluster_title(top_terms_raw)
@@ -1259,7 +1271,7 @@ def _discover_dynamic_issues(df_sub=None, max_topics=6, include_emergent=True):
                         if len(w) < 3:
                             continue
                         esc = re.escape(w).replace(r'\ ', r'\s+')
-                        pat_parts.append((esc + r'\b') if w.startswith('#') else (r'\b' + esc + r'\b'))
+                        pat_parts.append((esc + r'\b') if w.startswith(('#', '@')) else (r'\b' + esc + r'\b'))
                     pat_re = '(?:' + '|'.join(pat_parts) + ')' if pat_parts else r'.+'
                     sub_cluster = df_sub.iloc[np.where(mask)[0]]
                     defn = {
@@ -1894,13 +1906,13 @@ def _extract_dynamic_freqs(df_slice, top_n=37, is_negative=False):
     
     words = []
     for t in df_slice[col].dropna().head(3000):
-        t_no_url = re.sub(r'https?://\S+|www\.\S+|@[\w\.-]+', ' ', str(t).lower())
+        t_no_url = re.sub(r'https?://\S+|www\.\S+', ' ', str(t).lower())
         t_clean = clean_pu_entities(t_no_url)
-        tokens = re.findall(r'#[a-z0-9_]{3,28}|\b[a-z]{3,18}\b', t_clean)
+        tokens = [m.rstrip('.') for m in re.findall(r'@[a-z0-9_.]{2,30}|#[a-z0-9_]{3,28}|\b[a-z]{3,18}\b', t_clean)]
         for w in tokens:
-            w_bare = w.lstrip('#')
+            w_bare = w.lstrip('#@')
             if w_bare not in ALL_STOPWORDS and w_bare not in noise and w_bare not in _NMF_GENERIC_TAGS and len(w_bare) > 3:
-                words.append(w if w.startswith('#') else w.capitalize())
+                words.append(w if w.startswith(('#', '@')) else w.capitalize())
                 
     counted = Counter(words).most_common(top_n)
     if not counted:

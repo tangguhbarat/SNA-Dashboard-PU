@@ -367,9 +367,9 @@ def extract_top_issues(df, top_n=15):
 
     all_terms = []
     for text in df['cleaned_content'].dropna():
-        cleaned_txt = re.sub(r'https?://\S+|www\.\S+|@[\w\.-]+', ' ', text.lower())
-        words = re.findall(r'#[a-zA-Z0-9_]{3,28}|\b[a-zA-Z]{4,18}\b', cleaned_txt)
-        all_terms.extend([w for w in words if w.lstrip('#') not in STOPWORDS_ID])
+        cleaned_txt = re.sub(r'https?://\S+|www\.\S+', ' ', text.lower())
+        words = [m.rstrip('.') for m in re.findall(r'@[a-zA-Z0-9_.]{2,30}|#[a-zA-Z0-9_]{3,28}|\b[a-zA-Z]{4,18}\b', cleaned_txt)]
+        all_terms.extend([w for w in words if len(w.lstrip('#@')) >= 3 and w.lstrip('#@') not in STOPWORDS_ID])
 
     counter = Counter(all_terms).most_common(top_n)
     if not counter:
@@ -398,9 +398,9 @@ def plot_crossplatform_diffusion(df, top_n=8):
     # Get top terms
     all_terms = []
     for text in df['cleaned_content'].dropna():
-        cleaned_txt = re.sub(r'https?://\S+|www\.\S+|@[\w\.-]+', ' ', text.lower())
-        words = re.findall(r'#[a-zA-Z0-9_]{3,28}|\b[a-zA-Z]{4,18}\b', cleaned_txt)
-        all_terms.extend([w for w in words if w.lstrip('#') not in STOPWORDS_ID])
+        cleaned_txt = re.sub(r'https?://\S+|www\.\S+', ' ', text.lower())
+        words = [m.rstrip('.') for m in re.findall(r'@[a-zA-Z0-9_.]{2,30}|#[a-zA-Z0-9_]{3,28}|\b[a-zA-Z]{4,18}\b', cleaned_txt)]
+        all_terms.extend([w for w in words if len(w.lstrip('#@')) >= 3 and w.lstrip('#@') not in STOPWORDS_ID])
     top_terms = [t[0] for t in Counter(all_terms).most_common(top_n)]
 
     if not top_terms:
@@ -554,9 +554,9 @@ def get_top_hashtags(df, top_n=20):
 def get_top_terms(df, top_n=20):
     all_terms = []
     for text in df['cleaned_content'].dropna():
-        cleaned_txt = re.sub(r'https?://\S+|www\.\S+|@[\w\.-]+', ' ', text.lower())
-        words = re.findall(r'#[a-zA-Z0-9_]{3,28}|\b[a-zA-Z]{4,18}\b', cleaned_txt)
-        all_terms.extend([w for w in words if w.lstrip('#') not in STOPWORDS_ID])
+        cleaned_txt = re.sub(r'https?://\S+|www\.\S+', ' ', text.lower())
+        words = [m.rstrip('.') for m in re.findall(r'@[a-zA-Z0-9_.]{2,30}|#[a-zA-Z0-9_]{3,28}|\b[a-zA-Z]{4,18}\b', cleaned_txt)]
+        all_terms.extend([w for w in words if len(w.lstrip('#@')) >= 3 and w.lstrip('#@') not in STOPWORDS_ID])
 
     counter = Counter(all_terms).most_common(top_n)
     if not counter:

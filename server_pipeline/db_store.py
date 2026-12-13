@@ -423,10 +423,7 @@ def ingest_scraped_csvs(platforms=None, scrape_dir: str = SCRAPE_DIR, db_path: s
             shares = _safe_int(row.get("shares", 0))
             reposts = _safe_int(row.get("reposts", 0))
             views = _safe_int(row.get("views", 0))
-            if likes < 1000 and comments >= 50_000:
-                comments = 0
-            if likes < 1000 and shares >= 50_000:
-                shares = 0
+            likes, comments, shares = sanitize_fb_engagement(plat, likes, comments, shares)
             tot_eng = likes + comments + shares + reposts
             reach = views + likes * 3 + comments * 5 + shares * 10 + reposts * 10
             loc_str = str(row.get("location") or "").strip()
@@ -501,6 +498,64 @@ def ingest_scraped_csvs(platforms=None, scrape_dir: str = SCRAPE_DIR, db_path: s
     return stats
 
 
+def sanitize_fb_engagement(plat: str, likes: int, comments: int, shares: int) -> tuple[int, int, int]:
+    """Memperbaiki artefak 500.000 & pengali 1.000x ('48 komentar' -> 48000, '1 menyukai' -> 500000) pada Facebook."""
+    likes = max(0, min(int(likes or 0), 500_000))
+    comments = max(0, min(int(comments or 0), 500_000))
+    shares = max(0, min(int(shares or 0), 500_000))
+    if likes < 1000 and comments >= 50_000:
+        comments = 0
+    if likes < 1000 and shares >= 50_000:
+        shares = 0
+    if str(plat or "").strip().lower() == "facebook":
+        if comments >= 499_000:
+            comments = 0
+        if shares >= 499_000:
+            shares = 0
+        if likes >= 499_000 and comments < 500:
+            likes = 0
+        if comments >= 2000 and (comments % 1000 == 0) and likes < (comments // 5):
+            comments //= 1000
+        if shares >= 2000 and (shares % 1000 == 0) and likes < (shares // 5):
+            shares //= 1000
+        if likes >= 1000 and (likes % 1000 == 0) and (
+            (comments + shares) <= 5 or likes >= (comments + shares + 1) * 1500
+        ):
+            likes //= 1000
+    return likes, comments, shares
+
+
+def sanitize_fb_engagement_df(df: pd.DataFrame) -> pd.DataFrame:
+    """Sanitasi vektorial artefak engagement Facebook pada DataFrame sebelum ekspor / render UI."""
+    if df is None or df.empty or "platform" not in df.columns:
+        return df
+    is_fb = df["platform"].astype(str).str.lower() == "facebook"
+    if not is_fb.any():
+        return df
+    c_499 = is_fb & (df["comments"] >= 499_000)
+    if c_499.any():
+        df.loc[c_499, "comments"] = 0
+    s_499 = is_fb & (df["shares"] >= 499_000)
+    if s_499.any():
+        df.loc[s_499, "shares"] = 0
+    l_499 = is_fb & (df["likes"] >= 499_000) & (df["comments"] < 500)
+    if l_499.any():
+        df.loc[l_499, "likes"] = 0
+    c_1k = is_fb & (df["comments"] >= 2000) & ((df["comments"] % 1000) == 0) & (df["likes"] < (df["comments"] // 5))
+    if c_1k.any():
+        df.loc[c_1k, "comments"] = (df.loc[c_1k, "comments"] // 1000).astype("int32")
+    s_1k = is_fb & (df["shares"] >= 2000) & ((df["shares"] % 1000) == 0) & (df["likes"] < (df["shares"] // 5))
+    if s_1k.any():
+        df.loc[s_1k, "shares"] = (df.loc[s_1k, "shares"] // 1000).astype("int32")
+    cs_sum = df["comments"] + df["shares"]
+    l_1k = is_fb & (df["likes"] >= 1000) & ((df["likes"] % 1000) == 0) & (
+        (cs_sum <= 5) | (df["likes"] >= (cs_sum + 1) * 1500)
+    )
+    if l_1k.any():
+        df.loc[l_1k, "likes"] = (df.loc[l_1k, "likes"] // 1000).astype("int32")
+    return df
+
+
 def fetch_unlabeled_posts(limit: int = 5000, db_path: str = DB_PATH) -> list:
     conn = get_connection(db_path)
     conn.row_factory = sqlite3.Row
@@ -519,6 +574,8 @@ def save_predictions(labeled_rows: list, db_path: str = DB_PATH) -> int:
     now_iso = datetime.now(WIB).strftime("%Y-%m-%d %H:%M:%S WIB")
     payload = [
         (
+            r.get("translated_content") or None,
+            r.get("translated_content") or None,
             r["raw_indobert_sentiment"],
             r["predicted_sentiment"],
             r["sentiment_name"],
@@ -538,7 +595,9 @@ def save_predictions(labeled_rows: list, db_path: str = DB_PATH) -> int:
     conn.executemany(
         """
         UPDATE posts
-        SET raw_indobert_sentiment = ?,
+        SET raw_content = COALESCE(?, raw_content),
+            cleaned_content = COALESCE(?, cleaned_content),
+            raw_indobert_sentiment = ?,
             predicted_sentiment = ?,
             sentiment_name = ?,
             sentiment_label = ?,
@@ -650,11 +709,13 @@ def export_active_parquet(
             df[col] = pd.to_numeric(df[col], errors="coerce").fillna(0).clip(lower=0, upper=500_000).astype("int32")
     bad_comm = (df["likes"] < 1000) & (df["comments"] >= 50_000)
     bad_sh = (df["likes"] < 1000) & (df["shares"] >= 50_000)
-    if bad_comm.any() or bad_sh.any():
+    if bad_comm.any():
         df.loc[bad_comm, "comments"] = 0
+    if bad_sh.any():
         df.loc[bad_sh, "shares"] = 0
-        df["total_engagement"] = (df["likes"] + df["comments"] + df["shares"] + df["reposts"]).astype("int32")
-        df["reach"] = (df["views"] + df["likes"] * 3 + df["comments"] * 5 + df["shares"] * 10 + df["reposts"] * 10).astype("int32")
+    df = sanitize_fb_engagement_df(df)
+    df["total_engagement"] = (df["likes"] + df["comments"] + df["shares"] + df["reposts"]).astype("int32")
+    df["reach"] = (df["views"] + df["likes"] * 3 + df["comments"] * 5 + df["shares"] * 10 + df["reposts"] * 10).astype("int32")
 
     df["date"] = pd.to_datetime(df["date_str"], errors="coerce")
     for col in PARQUET_COLUMNS:

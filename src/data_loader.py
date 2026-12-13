@@ -139,7 +139,7 @@ def extract_emojis(text):
     import emoji
     return [c for c in text if c in emoji.EMOJI_DATA]
 
-CORPUS_CACHE_VERSION = "2026-12-07-strict-pu-clean-v10"
+CORPUS_CACHE_VERSION = "2026-12-13-fb-eng-fix-v11"
 LIVE_GITHUB_REPO = os.environ.get("GITHUB_REPO", "tangguhbarat/SNA-Dashboard-PU").strip()
 LIVE_RAW_BASE = f"https://raw.githubusercontent.com/{LIVE_GITHUB_REPO}/data-live/data"
 
@@ -295,12 +295,35 @@ def _load_main_data_cached(file_mtime: float, cache_version: str = CORPUS_CACHE_
     if 'topic' in df.columns:
         df['topic'] = df['topic'].fillna('Kementerian_PU').astype(str)
 
-    # Clean outlier values and downcast numeric types to int32/int8
+    # Clean outlier values (termasuk artefak 500.000 & pengali 1.000x Facebook) and downcast numeric types to int32/int8
     for col in ['likes', 'comments', 'shares', 'reposts', 'views', 'total_engagement', 'reach']:
         if col in df.columns:
             df[col] = pd.to_numeric(df[col], errors='coerce').fillna(0).clip(lower=0, upper=500_000).astype('int32')
         else:
             df[col] = 0
+
+    bad_comm = (df['likes'] < 1000) & (df['comments'] >= 50_000)
+    if bad_comm.any():
+        df.loc[bad_comm, 'comments'] = 0
+    bad_sh = (df['likes'] < 1000) & (df['shares'] >= 50_000)
+    if bad_sh.any():
+        df.loc[bad_sh, 'shares'] = 0
+    if 'platform' in df.columns:
+        _is_fb = df['platform'].astype(str).str.lower() == 'facebook'
+        if _is_fb.any():
+            df.loc[_is_fb & (df['comments'] >= 499_000), 'comments'] = 0
+            df.loc[_is_fb & (df['shares'] >= 499_000), 'shares'] = 0
+            df.loc[_is_fb & (df['likes'] >= 499_000) & (df['comments'] < 500), 'likes'] = 0
+            _c1k = _is_fb & (df['comments'] >= 2000) & ((df['comments'] % 1000) == 0) & (df['likes'] < (df['comments'] // 5))
+            if _c1k.any():
+                df.loc[_c1k, 'comments'] = (df.loc[_c1k, 'comments'] // 1000).astype('int32')
+            _s1k = _is_fb & (df['shares'] >= 2000) & ((df['shares'] % 1000) == 0) & (df['likes'] < (df['shares'] // 5))
+            if _s1k.any():
+                df.loc[_s1k, 'shares'] = (df.loc[_s1k, 'shares'] // 1000).astype('int32')
+            _cs = df['comments'] + df['shares']
+            _l1k = _is_fb & (df['likes'] >= 1000) & ((df['likes'] % 1000) == 0) & ((_cs <= 5) | (df['likes'] >= (_cs + 1) * 1500))
+            if _l1k.any():
+                df.loc[_l1k, 'likes'] = (df.loc[_l1k, 'likes'] // 1000).astype('int32')
 
     df['total_engagement'] = (df['likes'] + df['comments'] + df['shares'] + df['reposts']).astype('int32')
     df['reach'] = (df['views'] + (df['likes'] * 3) + (df['comments'] * 5) + (df['shares'] * 10) + (df['reposts'] * 10)).astype('int32')

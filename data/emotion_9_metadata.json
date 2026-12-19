@@ -1,0 +1,144 @@
+{
+  "model_name": "indobenchmark/indobert-base-p1",
+  "accuracy": 0.832737030411449,
+  "test_accuracy": 0.832737030411449,
+  "macro_precision": 0.833046231509226,
+  "macro_recall": 0.7126653098329601,
+  "macro_f1": 0.7496007194615563,
+  "weighted_f1": 0.8314703404005769,
+  "implied_sentiment_consistency": 0.889087656529517,
+  "confusion_matrix": [
+    [
+      314,
+      4,
+      9,
+      0,
+      1,
+      0,
+      0,
+      0,
+      22
+    ],
+    [
+      7,
+      17,
+      4,
+      0,
+      0,
+      0,
+      0,
+      0,
+      5
+    ],
+    [
+      17,
+      2,
+      108,
+      0,
+      0,
+      0,
+      2,
+      1,
+      7
+    ],
+    [
+      0,
+      0,
+      1,
+      33,
+      0,
+      0,
+      3,
+      1,
+      9
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      9,
+      0,
+      7,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      0,
+      1
+    ],
+    [
+      2,
+      0,
+      0,
+      0,
+      2,
+      0,
+      92,
+      4,
+      5
+    ],
+    [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      71,
+      5
+    ],
+    [
+      39,
+      10,
+      7,
+      0,
+      0,
+      0,
+      6,
+      2,
+      286
+    ]
+  ],
+  "label_names": [
+    "Trust",
+    "Anticipation",
+    "Joy",
+    "Disgust",
+    "Fear",
+    "Sadness",
+    "Anger",
+    "Surprise",
+    "Neutral"
+  ],
+  "emotion_to_sentiment": {
+    "Trust": "Positif",
+    "Anticipation": "Positif",
+    "Joy": "Positif",
+    "Disgust": "Negatif",
+    "Fear": "Negatif",
+    "Sadness": "Negatif",
+    "Anger": "Negatif",
+    "Surprise": "Netral",
+    "Neutral": "Netral"
+  },
+  "labels": [
+    "Trust",
+    "Anticipation",
+    "Joy",
+    "Disgust",
+    "Fear",
+    "Sadness",
+    "Anger",
+    "Surprise",
+    "Neutral"
+  ]
+}

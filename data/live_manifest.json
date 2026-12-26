@@ -1,0 +1,8 @@
+{
+  "updated_at_wib": "2026-12-27 04:18:16 WIB",
+  "updated_epoch": 1798319896,
+  "pipeline_mode": "retrain",
+  "total_rows": 61892,
+  "min_date": "2010-08-13",
+  "max_date": "2026-12-27"
+}

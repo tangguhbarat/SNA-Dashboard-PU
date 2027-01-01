@@ -139,7 +139,7 @@ def extract_emojis(text):
     import emoji
     return [c for c in text if c in emoji.EMOJI_DATA]
 
-CORPUS_CACHE_VERSION = "2026-12-13-fb-eng-fix-v11"
+CORPUS_CACHE_VERSION = "2027-01-01-kendal-sutami-fix-v12"
 LIVE_GITHUB_REPO = os.environ.get("GITHUB_REPO", "tangguhbarat/SNA-Dashboard-PU").strip()
 LIVE_RAW_BASE = f"https://raw.githubusercontent.com/{LIVE_GITHUB_REPO}/data-live/data"
 
@@ -345,20 +345,25 @@ def _load_main_data_cached(file_mtime: float, cache_version: str = CORPUS_CACHE_
     if 'year_month' not in df.columns:
         df['year_month'] = df['date'].dt.to_period('M').astype(str)
 
-    # Re-apply latest domain sentiment guardrail on historical Negatif rows (<0.1s) so false-negatives (e.g. Ruspin/RTLH, Panglima Infrastruktur, mencuri perhatian) are auto-healed
+    # Re-apply latest domain sentiment guardrail on historical Negatif rows + collapse-incident false-positives (<0.15s)
     if 'sentiment_name' in df.columns and 'cleaned_content' in df.columns:
         _neg_mask = (df['sentiment_name'] == 'Negatif')
-        if _neg_mask.any():
+        _collapse_fp_mask = (df['sentiment_name'] != 'Negatif') & df['cleaned_content'].str.contains(
+            r'\b(?:ambruk|roboh|runtuh|patah\s+tulang)\b', case=False, regex=True, na=False
+        )
+        _check_mask = _neg_mask | _collapse_fp_mask
+        if _check_mask.any():
             try:
                 from src.sentiment_corrector import correct_sentiment, align_emotion_valence_9class
-                _neg_idx = df.index[_neg_mask]
-                _txts = df.loc[_neg_idx, 'cleaned_content'].tolist()
-                _scrs = df.loc[_neg_idx, 'sentiment_score'].tolist() if 'sentiment_score' in df.columns else [-0.8] * len(_neg_idx)
-                _emos = df.loc[_neg_idx, 'emotion'].astype(str).tolist() if 'emotion' in df.columns else ['Neutral'] * len(_neg_idx)
+                _chk_idx = df.index[_check_mask]
+                _txts = df.loc[_chk_idx, 'cleaned_content'].tolist()
+                _cur_sents = df.loc[_chk_idx, 'sentiment_name'].astype(str).tolist()
+                _scrs = df.loc[_chk_idx, 'sentiment_score'].tolist() if 'sentiment_score' in df.columns else [0.0] * len(_chk_idx)
+                _emos = df.loc[_chk_idx, 'emotion'].astype(str).tolist() if 'emotion' in df.columns else ['Neutral'] * len(_chk_idx)
                 _upd_idx, _upd_s, _upd_l, _upd_sc, _upd_e = [], [], [], [], []
-                for _i, _t, _sc, _em in zip(_neg_idx, _txts, _scrs, _emos):
-                    _ns, _nl, _nsc, _ = correct_sentiment(str(_t), 'Negatif', float(_sc or -0.8))
-                    if _ns != 'Negatif':
+                for _i, _t, _cs, _sc, _em in zip(_chk_idx, _txts, _cur_sents, _scrs, _emos):
+                    _ns, _nl, _nsc, _ = correct_sentiment(str(_t), _cs, float(_sc or 0.0))
+                    if _ns != _cs:
                         _upd_idx.append(_i)
                         _upd_s.append(_ns)
                         _upd_l.append(int(_nl))

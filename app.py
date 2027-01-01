@@ -484,8 +484,8 @@ with st.sidebar:
     min_date = df_raw['date'].min().date()
     max_date = df_raw['date'].max().date()
     
-    # Default: 5 November 2026 s/d tanggal data terbaru otomatis (dinamis mengikuti auto-scrape 30 menit)
-    default_start = max(min_date, datetime.date(2026, 11, 5))
+    # Default: 14 hari terakhir agar load awal Streamlit Cloud ringan & cepat (tetap bebas diperluas hingga min_date)
+    default_start = max(min_date, max_date - datetime.timedelta(days=13))
     max_date_boundary = max(max_date, datetime.date(2026, 11, 27))
     default_end = max_date
     
@@ -597,16 +597,27 @@ with st.sidebar:
     st.link_button("Terms of Service", "/terms-of-service", icon=":material/gavel:", use_container_width=True)
     st.link_button("Privacy Policy", "/privacy-policy", icon=":material/policy:", use_container_width=True)
 
+# Cached heavy summaries keyed by lightweight filter signature so slide navigation is instant
+@st.cache_data(ttl=300, show_spinner=False)
+def _cached_kpis(_df, cache_key):
+    return calculate_kpis(_df)
+
+@st.cache_data(ttl=300, show_spinner=False)
+def _cached_top3_issues(_df, cache_key):
+    return extract_top_3_issues(_df)
+
+_filter_cache_key = (len(df_filtered), str(start_d), str(end_d), selected_topic, selected_platform)
+
 # Calculate Core KPIs
-kpis = calculate_kpis(df_filtered)
+kpis = _cached_kpis(df_filtered, _filter_cache_key)
 # date_display already formatted in Indonesian above
 
 # -------------------------------------------------------------
 # MAIN CONTENT DISPATCHER
 # -------------------------------------------------------------
 if "Format Laporan Harian" in view_mode or "Laporan Harian" in view_mode or "Slide MH" in view_mode:
-    # Ekstraksi Dinamis 3 Isu Teratas untuk Bab 2 Sorotan Khusus
-    top3_dynamic = extract_top_3_issues(df_filtered)
+    # Ekstraksi Dinamis 3 Isu Teratas untuk Bab 2 Sorotan Khusus (di-cache agar perpindahan slide instan)
+    top3_dynamic = _cached_top3_issues(df_filtered, _filter_cache_key)
     s10_label = f"Slide 10: Sorotan Khusus - {top3_dynamic[0]['name']}" if len(top3_dynamic) > 0 else "Slide 10: Sorotan Khusus I"
     s11_label = f"Slide 11: Sorotan Khusus - {top3_dynamic[1]['name']}" if len(top3_dynamic) > 1 else "Slide 11: Sorotan Khusus II"
     s12_label = f"Slide 12: Sorotan Khusus - {top3_dynamic[2]['name']}" if len(top3_dynamic) > 2 else "Slide 12: Sorotan Khusus III"

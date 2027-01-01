@@ -618,7 +618,21 @@ _FN_POSITIVE_RESCUE_RE = re.compile(
     r'lebih\s+lancar|lancar\s+dan\s+nyaman|aman\s+dan\s+nyaman|ramah\s+bagi\s+pengguna|ramah\s+pemotor|ramah\s+pengendara|'
     r'tanpa\s+tarif|diskon\s+tarif\s+tol|swasembada\s+pangan|ketahanan\s+pangan|mendukung\s+produktivitas|'
     r'hampir\s+tuntas|sisa\s+1-2\s+persen|resmi\s+dibuka|siap\s+dilintasi|selamat\s+hari|purna\s+bakti|hari\s+bakti\s+pu|'
-    r'suasana\s+kebahagiaan|bangunan\s+gedung\s+hijau|keamanan\s+dan\s+kenyamanan|benar-benar\s+mengabdi|hidup\s+bersih)\b'
+    r'suasana\s+kebahagiaan|bangunan\s+gedung\s+hijau|keamanan\s+dan\s+kenyamanan|benar-benar\s+mengabdi|hidup\s+bersih|'
+    r'menteri\s+termiskin.{0,140}\bir\.?\s*sutami|ir\.?\s*sutami.{0,140}(?:jenius|karyanya\s+megah|teladan|jujur|sederhana)|'
+    r'sang\s+srikandi.{0,90}tidak\s+pernah\s+pulang\s+dengan\s+tangan\s+kosong)\b'
+)
+# Insiden kegagalan konstruksi / jembatan ambruk / pekerja luka (tidak boleh dibalik jadi Positif)
+_INFRA_COLLAPSE_INCIDENT_RE = re.compile(
+    r'\b(?:jembatan(?:\s+gantung)?|flyover|underpass|tanggul|bendungan|gedung|pilar|tiang\s+angkur|sling\s+baja)\b'
+    r'[^.!?\n]{0,140}\b(?:ambruk|roboh|runtuh|putus|jebol|jatuh\s+ke\s+sungai)\b|'
+    r'\b(?:ambruk|roboh|runtuh)\b[^.!?\n]{0,100}\b(?:jembatan(?:\s+gantung)?|proyek\s+apbn|pekerja|pilar\s+rusak)\b|'
+    r'\b(?:dua|2|\d+)\s+pekerja\b[^.!?\n]{0,60}\b(?:patah\s+tulang|luka[\s-]?luka|terluka|dievakuasi|jatuh\s+ke\s+sungai|tewas)\b',
+    re.I
+)
+_INFRA_COLLAPSE_RESOLVED_RE = re.compile(
+    r'\b(?:kini\s+sudah\s+(?:selesai|rampung|kembali\s+terhubung|beroperasi)|resmi\s+dibuka\s+kembali|telah\s+rampung\s+dibangun\s+ulang)\b',
+    re.I
 )
 _FN_PU_INSTITUTIONAL_RE = re.compile(
     r'\b(?:kementerian\s+pu|kementerian\s+pekerjaan\s+umum|kemen[\s-]*pu|menteri\s+pu|dody\s+hanggodo|'
@@ -651,6 +665,8 @@ def _has_real_negative_evidence(text_lower, raw_text='', masked=None, already_ch
         if _has_profanity(masked) or _has_sarcasm(text_lower, masked=masked)[0] or _has_strong_negative(text_lower, masked=masked)[0]:
             return True
     if _REAL_NEGATIVE_SCANDAL_RE.search(masked) or _REAL_KPK_PROBE_RE.search(masked) or _REAL_CRITICISM_BACKLASH_RE.search(masked):
+        return True
+    if _INFRA_COLLAPSE_INCIDENT_RE.search(masked) and not _INFRA_COLLAPSE_RESOLVED_RE.search(text_lower):
         return True
     if raw_text and _count_emojis(raw_text, _EXTREME_NEG_EMOJIS) >= 1:
         return True
@@ -738,10 +754,17 @@ def correct_sentiment(text, current_sentiment, current_score=0.0):
 
     # 2. CEK CAPAIAN INFRASTRUKTUR RAMPUNG / BEFORE-AFTER PERBAIKAN / TANGGAP CEPAT PEMULIHAN
     has_sarc, sarc_p = _has_sarcasm(text_lower, masked=masked_lower)
+    has_collapse_incident = bool(
+        _INFRA_COLLAPSE_INCIDENT_RE.search(masked_lower) and not _INFRA_COLLAPSE_RESOLVED_RE.search(text_lower)
+    )
+    if has_collapse_incident:
+        neg_signals += 3
+        reasons.append('insiden_konstruksi_ambruk_atau_roboh')
     has_infra_resolution = bool(_INFRA_RESOLUTION_RE.search(text_lower))
     has_stalled_blocker = bool(_STALLED_BLOCKER_RE.search(masked_lower))
     if (
         has_infra_resolution
+        and not has_collapse_incident
         and not has_stalled_blocker
         and not has_prof
         and not has_sarc
